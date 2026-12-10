@@ -49,7 +49,9 @@ class LibVEXLifter(Lifter):
 
     @staticmethod
     def get_vex_log():
-        return bytes(ffi.buffer(pvc.msg_buffer, pvc.msg_current_size)).decode() if pvc.msg_buffer != ffi.NULL else None
+        size = ffi.new("size_t *")
+        log_ptr = pvc.get_log(size)
+        return bytes(ffi.buffer(log_ptr, size[0])).decode() if log_ptr != ffi.NULL else None
 
     def _lift(self):
         if TYPE_CHECKING:
@@ -63,7 +65,7 @@ class LibVEXLifter(Lifter):
         try:
             _libvex_lock.acquire()
 
-            pvc.log_level = log.getEffectiveLevel()
+            pvc.set_log_level(log.getEffectiveLevel())
             vex_arch = getattr(pvc, self.irsb.arch.vex_arch, None)
             assert vex_arch is not None
 
