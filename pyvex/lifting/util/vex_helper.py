@@ -2,7 +2,7 @@ import copy
 import re
 
 from pyvex.const import U1, get_type_size, ty_to_const_class, vex_int_class
-from pyvex.enums import IRCallee
+from pyvex.enums import IRCallee, IRType
 from pyvex.expr import ITE, Binop, CCall, Const, Get, Load, RdTmp, Unop
 from pyvex.stmt import Dirty, Exit, IMark, NoOp, Put, Store, WrTmp
 
@@ -34,16 +34,16 @@ class TypeMeta(type):
 class Type(metaclass=TypeMeta):
     __metaclass__ = TypeMeta
 
-    ieee_float_16 = "Ity_F16"
-    ieee_float_32 = "Ity_F32"
-    ieee_float_64 = "Ity_F64"
-    ieee_float_128 = "Ity_F128"
-    decimal_float_32 = "Ity_D32"
-    decimal_float_64 = "Ity_D64"
-    decimal_float_128 = "Ity_D128"
-    simd_vector_128 = "Ity_V128"
-    simd_vector_256 = "Ity_V256"
-    simd_vector_512 = "Ity_V512"
+    ieee_float_16 = IRType.Ity_F16
+    ieee_float_32 = IRType.Ity_F32
+    ieee_float_64 = IRType.Ity_F64
+    ieee_float_128 = IRType.Ity_F128
+    decimal_float_32 = IRType.Ity_D32
+    decimal_float_64 = IRType.Ity_D64
+    decimal_float_128 = IRType.Ity_D128
+    simd_vector_128 = IRType.Ity_V128
+    simd_vector_256 = IRType.Ity_V256
+    simd_vector_512 = IRType.Ity_V512
 
 
 def get_op_format_from_const_ty(ty):

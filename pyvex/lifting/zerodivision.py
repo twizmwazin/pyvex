@@ -1,6 +1,7 @@
 import copy
 
 from pyvex import const, expr, stmt
+from pyvex.enums import IRType
 
 from .post_processor import Postprocessor
 
@@ -53,7 +54,7 @@ class ZeroDivisionPostProcessor(Postprocessor):
             if s.tag == "Ist_WrTmp" and s.data.tag == "Iex_Binop" and ("Div" in s.data.op or "Mod" in s.data.op):
                 arg_size = s.data.args[1].result_size(self.irsb.tyenv)
                 cmp_args = [copy.copy(s.data.args[1]), expr.Const(const.vex_int_class(arg_size)(0))]
-                cmp_tmp = self.irsb.tyenv.add("Ity_I1")
+                cmp_tmp = self.irsb.tyenv.add(IRType.Ity_I1)
                 insertions.append((i, stmt.WrTmp(cmp_tmp, expr.Binop("Iop_CmpEQ%d" % arg_size, cmp_args))))
                 insertions.append(
                     (

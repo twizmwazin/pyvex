@@ -6,7 +6,7 @@ from . import expr, stmt
 from .const import U1, get_type_size
 from .const_val import ConstVal
 from .data_ref import DataRef
-from .enums import VEXObject
+from .enums import IRType, VEXObject, get_enum_from_int
 from .errors import SkipStatementsError
 from .expr import Const, RdTmp
 from .stmt import (
@@ -19,7 +19,6 @@ from .stmt import (
     IRStmt,
     LoadG,
     WrTmp,
-    get_enum_from_int,
 )
 from .types import Arch
 
@@ -642,20 +641,20 @@ class IRTypeEnv(VEXObject):
 
     :ivar types:        A list of the types of all the temporaries in this block as VEX enum strings.
                         `types[3]` is the type of t3.
-    :vartype types:     list of str
+    :vartype types:     list of :class:`IRType`
     """
 
     __slots__ = ["types", "wordty"]
 
     def __init__(self, arch, types=None):
         VEXObject.__init__(self)
-        self.types = [] if types is None else types
-        self.wordty = "Ity_I%d" % arch.bits
+        self.types: list[IRType | str] = [] if types is None else types
+        self.wordty = IRType.coerce("Ity_I%d" % arch.bits)
 
     def __str__(self):
         return " ".join(("t%d:%s" % (i, t)) for i, t in enumerate(self.types))
 
-    def lookup(self, tmp: int) -> str:
+    def lookup(self, tmp: int) -> IRType | str:
         """
         Return the type of temporary variable `tmp` as an enum string
         """
@@ -671,7 +670,7 @@ class IRTypeEnv(VEXObject):
         """
         Add a new tmp of type `ty` to the environment. Returns the number of the new tmp.
         """
-        self.types.append(ty)
+        self.types.append(IRType.coerce(ty))
         return self.types_used - 1
 
     @property
@@ -680,7 +679,7 @@ class IRTypeEnv(VEXObject):
 
     @staticmethod
     def _from_c(arch, c_tyenv):
-        return IRTypeEnv(arch, [get_enum_from_int(ty, "IRType") for ty in c_tyenv.types])
+        return IRTypeEnv(arch, [get_enum_from_int(ty, IRType) for ty in c_tyenv.types])
 
     def typecheck(self):
         for ty in self.types:

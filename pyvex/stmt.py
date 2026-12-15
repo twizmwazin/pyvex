@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from . import expr
 from .const import IRConst
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IRRegArray, IRType, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .expr import Const, Get, IRExpr
 from .native import pvc
@@ -451,7 +451,7 @@ class LLSC(IRStmt):
             if storety is None:
                 return False
 
-            if tyenv.lookup(self.result) != "Ity_I1":
+            if tyenv.lookup(self.result) != IRType.Ity_I1:
                 log.debug("result tmp must be Ity_I1")
                 return False
 
@@ -566,7 +566,7 @@ class Exit(IRStmt):
         guardty = self.guard.typecheck(tyenv)
         if guardty is None:
             return False
-        if guardty != "Ity_I1":
+        if guardty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return False
         return True
@@ -591,7 +591,7 @@ class LoadG(IRStmt):
 
         # TODO separate this from the pyvex C implementation
         type_out, type_in = pvc.typeOfIRLoadGOp(get_int_from_enum(self.cvt))
-        self.cvt_types = (get_enum_from_int(type_in, "IRType"), get_enum_from_int(type_out, "IRType"))
+        self.cvt_types = (get_enum_from_int(type_in, IRType), get_enum_from_int(type_out, IRType))
 
     @property
     def endness(self):
@@ -638,17 +638,17 @@ class LoadG(IRStmt):
         # The conversion decides the result width: the Ident* conversions keep
         # the loaded width, everything else widens to 32 bits.
         ident_widths = {
-            "ILGop_IdentV128": "Ity_V128",
-            "ILGop_Ident64": "Ity_I64",
-            "ILGop_Ident32": "Ity_I32",
-            "ILGop_Ident16": "Ity_I16",
-            "ILGop_Ident8": "Ity_I8",
+            "ILGop_IdentV128": IRType.Ity_V128,
+            "ILGop_Ident64": IRType.Ity_I64,
+            "ILGop_Ident32": IRType.Ity_I32,
+            "ILGop_Ident16": IRType.Ity_I16,
+            "ILGop_Ident8": IRType.Ity_I8,
         }
-        expected = ident_widths.get(self.cvt, "Ity_I32")
+        expected = ident_widths.get(self.cvt, IRType.Ity_I32)
         if dstty != expected or altty != expected:
             log.debug("dst and alt must be %s for %s", expected, self.cvt)
             return False
-        if guardty != "Ity_I1":
+        if guardty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return False
         if not self.cvt.startswith("ILGop_"):
@@ -704,7 +704,7 @@ class StoreG(IRStmt):
 
         if guardty is None or dataty is None:
             return False
-        if guardty != "Ity_I1":
+        if guardty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return False
         return True
