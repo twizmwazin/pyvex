@@ -3,6 +3,7 @@ import string
 
 import bitstring
 
+from pyvex.enums import IREndness
 from pyvex.expr import IRExpr, RdTmp
 
 from .lifter_helper import ParseError
@@ -179,7 +180,7 @@ class Instruction(metaclass=abc.ABCMeta):
         return data
 
     def parse(self, bitstrm):
-        if self.arch.instruction_endness == "Iend_LE":
+        if self.arch.instruction_endness == IREndness.Iend_LE:
             # This arch stores its instructions in memory endian-flipped compared to the ISA.
             # To enable natural lifter-writing, we let the user write them like in the manual, and correct for
             # endness here.

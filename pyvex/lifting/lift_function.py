@@ -6,6 +6,7 @@ from typing import DefaultDict
 from pyvex import const
 from pyvex.block import IRSB
 from pyvex.const import vex_int_class
+from pyvex.enums import IRJumpKind
 from pyvex.errors import LiftingException, NeedStatementsNotification, PyVEXError, SkipStatementsError
 from pyvex.expr import Const
 
@@ -173,12 +174,12 @@ def lift(
             addr,
             size=0,
             nxt=Const(const.vex_int_class(arch.bits)(addr)),
-            jumpkind="Ijk_NoDecode",
+            jumpkind=IRJumpKind.Ijk_NoDecode,
         )
         final_irsb.invalidate_direct_next()
         return final_irsb
 
-    if final_irsb.size > 0 and final_irsb.jumpkind == "Ijk_NoDecode":
+    if final_irsb.size > 0 and final_irsb.jumpkind == IRJumpKind.Ijk_NoDecode:
         # We have decoded a few bytes before we hit an undecodeable instruction.
 
         # Determine if this is an intentional NoDecode, like the ud2 instruction on x86 and AMD64
@@ -189,7 +190,7 @@ def lift(
             if nodecode_addr != next_irsb_start_addr:
                 # The last instruction of the IRSB has a non-zero length. This is an intentional NoDecode.
                 # The very last instruction has been decoded
-                final_irsb.jumpkind = "Ijk_NoDecode"
+                final_irsb.jumpkind = IRJumpKind.Ijk_NoDecode
                 final_irsb.next = final_irsb.next
                 final_irsb.invalidate_direct_next()
                 return final_irsb
@@ -249,8 +250,8 @@ def lift(
                 final_irsb.extend(more_irsb)
         elif max_bytes == 0:
             # We have no more bytes left. Mark the jumpkind of the IRSB as Ijk_Boring
-            if final_irsb.size > 0 and final_irsb.jumpkind == "Ijk_NoDecode":
-                final_irsb.jumpkind = "Ijk_Boring"
+            if final_irsb.size > 0 and final_irsb.jumpkind == IRJumpKind.Ijk_NoDecode:
+                final_irsb.jumpkind = IRJumpKind.Ijk_Boring
                 final_irsb.next = Const(vex_int_class(arch.bits)(final_irsb.addr + final_irsb.size))
 
     if not inner:

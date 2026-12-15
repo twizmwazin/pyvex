@@ -2,6 +2,7 @@ import logging
 import threading
 from typing import TYPE_CHECKING
 
+from pyvex.enums import VexRegisterUpdates
 from pyvex.errors import LiftingException
 from pyvex.native import pvc
 from pyvex.types import LibvexArch
@@ -31,15 +32,6 @@ LIBVEX_SUPPORTED_ARCHES = {
 
 VEX_MAX_INSTRUCTIONS = 99
 VEX_MAX_BYTES = 5000
-
-
-class VexRegisterUpdates:
-    VexRegUpd_INVALID = 0x700
-    VexRegUpdSpAtMemAccess = 0x701
-    VexRegUpdUnwindregsAtMemAccess = 0x702
-    VexRegUpdAllregsAtMemAccess = 0x703
-    VexRegUpdAllregsAtEachInsn = 0x704
-    VexRegUpdLdAllregsAtEachInsn = 0x705
 
 
 class LibVEXLifter(Lifter):

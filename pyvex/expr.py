@@ -5,7 +5,17 @@ import re
 from typing import TYPE_CHECKING
 
 from .const import U8, U16, U32, U64, IRConst, get_type_size
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import (
+    IRCallee,
+    IREndness,
+    IRExprTag,
+    IROp,
+    IRRegArray,
+    IRType,
+    VEXObject,
+    get_enum_from_int,
+    get_int_from_enum,
+)
 from .errors import PyVEXError
 from .native import pvc
 
@@ -22,7 +32,7 @@ class IRExpr(VEXObject):
 
     __slots__ = []
 
-    tag: str | None = None
+    tag: IRExprTag | None = None
     tag_int = 0  # set automatically at bottom of file
 
     def pp(self):
@@ -107,7 +117,7 @@ class IRExpr(VEXObject):
         try:
             return enum_to_expr_class(c_expr.tag)._from_c(c_expr)
         except KeyError:
-            raise PyVEXError("Unknown/unsupported IRExprTag %s\n" % get_enum_from_int(c_expr.tag, "IRExprTag"))
+            raise PyVEXError("Unknown/unsupported IRExprTag %s\n" % get_enum_from_int(c_expr.tag, IRExprTag))
 
     _translate = _from_c
 
@@ -122,7 +132,7 @@ class Binder(IRExpr):
 
     __slots__ = ["binder"]
 
-    tag = "Iex_Binder"
+    tag = IRExprTag.Iex_Binder
 
     def __init__(self, binder):
         self.binder = binder
@@ -135,11 +145,11 @@ class Binder(IRExpr):
         return Binder(c_expr.Iex.Binder.binder)
 
     def result_type(self, tyenv):
-        return "Ity_INVALID"
+        return IRType.Ity_INVALID
 
 
 class VECRET(IRExpr):
-    tag = "Iex_VECRET"
+    tag = IRExprTag.Iex_VECRET
 
     __slots__ = []
 
@@ -151,13 +161,13 @@ class VECRET(IRExpr):
         return VECRET()
 
     def result_type(self, tyenv):
-        return "Ity_INVALID"
+        return IRType.Ity_INVALID
 
 
 class GSPTR(IRExpr):
     __slots__ = []
 
-    tag = "Iex_GSPTR"
+    tag = IRExprTag.Iex_GSPTR
 
     def _pp_str(self):
         return "GSPTR"
@@ -167,7 +177,7 @@ class GSPTR(IRExpr):
         return GSPTR()
 
     def result_type(self, tyenv):
-        return "Ity_INVALID"
+        return IRType.Ity_INVALID
 
 
 class GetI(IRExpr):
@@ -177,7 +187,7 @@ class GetI(IRExpr):
 
     __slots__ = ["descr", "ix", "bias"]
 
-    tag = "Iex_GetI"
+    tag = IRExprTag.Iex_GetI
 
     def __init__(self, descr, ix, bias):
         self.descr = descr
@@ -213,7 +223,7 @@ class RdTmp(IRExpr):
 
     __slots__ = ["_tmp"]
 
-    tag = "Iex_RdTmp"
+    tag = IRExprTag.Iex_RdTmp
 
     def __init__(self, tmp):
         self._tmp = tmp
@@ -258,9 +268,9 @@ class Get(IRExpr):
 
     __slots__ = ["offset", "ty_int"]
 
-    tag = "Iex_Get"
+    tag = IRExprTag.Iex_Get
 
-    def __init__(self, offset: int, ty: str, ty_int: int | None = None):
+    def __init__(self, offset: int, ty: IRType | str, ty_int: int | None = None):
         self.offset = offset
         if ty_int is None:
             self.ty_int = get_int_from_enum(ty)
@@ -268,12 +278,12 @@ class Get(IRExpr):
             self.ty_int = ty_int
 
     @property
-    def ty(self):
-        return get_enum_from_int(self.ty_int, "IRType")
+    def ty(self) -> IRType:
+        return get_enum_from_int(self.ty_int, IRType)
 
     @property
-    def type(self):
-        return get_enum_from_int(self.ty_int, "IRType")
+    def type(self) -> IRType:
+        return get_enum_from_int(self.ty_int, IRType)
 
     def _pp_str(self):
         return f"GET:{self.ty[4:]}(offset={self.offset})"
@@ -285,7 +295,7 @@ class Get(IRExpr):
 
     @staticmethod
     def _from_c(c_expr):
-        return Get(c_expr.Iex.Get.offset, get_enum_from_int(c_expr.Iex.Get.ty, "IRType"))
+        return Get(c_expr.Iex.Get.offset, get_enum_from_int(c_expr.Iex.Get.ty, IRType))
 
     def result_type(self, tyenv):
         return self.ty
@@ -301,10 +311,10 @@ class Qop(IRExpr):
 
     __slots__ = ["op", "args"]
 
-    tag = "Iex_Qop"
+    tag = IRExprTag.Iex_Qop
 
-    def __init__(self, op, args):
-        self.op = op
+    def __init__(self, op: IROp | str, args):
+        self.op = IROp.coerce(op)
         self.args = args
 
     def _pp_str(self):
@@ -319,7 +329,7 @@ class Qop(IRExpr):
     @staticmethod
     def _from_c(c_expr):
         return Qop(
-            get_enum_from_int(c_expr.Iex.Qop.details.op, "IROp"),
+            get_enum_from_int(c_expr.Iex.Qop.details.op, IROp),
             [
                 IRExpr._from_c(arg)
                 for arg in [
@@ -366,10 +376,10 @@ class Triop(IRExpr):
 
     __slots__ = ["op", "args"]
 
-    tag = "Iex_Triop"
+    tag = IRExprTag.Iex_Triop
 
-    def __init__(self, op, args):
-        self.op = op
+    def __init__(self, op: IROp | str, args):
+        self.op = IROp.coerce(op)
         self.args = args
 
     def _pp_str(self):
@@ -384,7 +394,7 @@ class Triop(IRExpr):
     @staticmethod
     def _from_c(c_expr):
         return Triop(
-            get_enum_from_int(c_expr.Iex.Triop.details.op, "IROp"),
+            get_enum_from_int(c_expr.Iex.Triop.details.op, IROp),
             [
                 IRExpr._from_c(arg)
                 for arg in [c_expr.Iex.Triop.details.arg1, c_expr.Iex.Triop.details.arg2, c_expr.Iex.Triop.details.arg3]
@@ -422,20 +432,20 @@ class Binop(IRExpr):
 
     __slots__ = ["_op", "op_int", "args"]
 
-    tag = "Iex_Binop"
+    tag = IRExprTag.Iex_Binop
 
-    def __init__(self, op, args, op_int=None):
+    def __init__(self, op: IROp | str | None, args, op_int=None):
         self.op_int = op_int
         self.args = args
-        self._op = op if op is not None else None
+        self._op = IROp.coerce(op) if op is not None else None
 
     def _pp_str(self):
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
 
     @property
-    def op(self):
+    def op(self) -> IROp | str:
         if self._op is None:
-            self._op = get_enum_from_int(self.op_int, "IROp")
+            self._op = get_enum_from_int(self.op_int, IROp)
         return self._op
 
     @property
@@ -480,10 +490,10 @@ class Unop(IRExpr):
 
     __slots__ = ["op", "args"]
 
-    tag = "Iex_Unop"
+    tag = IRExprTag.Iex_Unop
 
-    def __init__(self, op: str, args: list[IRExpr]):
-        self.op = op
+    def __init__(self, op: IROp | str, args: list[IRExpr]):
+        self.op = IROp.coerce(op)
         self.args = args
 
     def _pp_str(self):
@@ -497,7 +507,7 @@ class Unop(IRExpr):
 
     @staticmethod
     def _from_c(c_expr):
-        return Unop(get_enum_from_int(c_expr.Iex.Unop.op, "IROp"), [IRExpr._from_c(c_expr.Iex.Unop.arg)])
+        return Unop(get_enum_from_int(c_expr.Iex.Unop.op, IROp), [IRExpr._from_c(c_expr.Iex.Unop.arg)])
 
     def result_type(self, tyenv):
         return get_op_retty(self.op)
@@ -522,11 +532,11 @@ class Load(IRExpr):
 
     __slots__ = ["end", "ty", "addr"]
 
-    tag = "Iex_Load"
+    tag = IRExprTag.Iex_Load
 
-    def __init__(self, end, ty, addr):
-        self.end = end
-        self.ty = ty
+    def __init__(self, end: IREndness | str, ty: IRType | str, addr):
+        self.end = IREndness.coerce(end)
+        self.ty = IRType.coerce(ty)
         self.addr = addr
 
     @property
@@ -543,8 +553,8 @@ class Load(IRExpr):
     @staticmethod
     def _from_c(c_expr):
         return Load(
-            get_enum_from_int(c_expr.Iex.Load.end, "IREndness"),
-            get_enum_from_int(c_expr.Iex.Load.ty, "IRType"),
+            get_enum_from_int(c_expr.Iex.Load.end, IREndness),
+            get_enum_from_int(c_expr.Iex.Load.ty, IRType),
             IRExpr._from_c(c_expr.Iex.Load.addr),
         )
 
@@ -568,7 +578,7 @@ class Const(IRExpr):
 
     __slots__ = ["_con"]
 
-    tag = "Iex_Const"
+    tag = IRExprTag.Iex_Const
 
     def __init__(self, con: IRConst):
         self._con = con
@@ -610,7 +620,7 @@ class ITE(IRExpr):
 
     __slots__ = ["cond", "iffalse", "iftrue"]
 
-    tag = "Iex_ITE"
+    tag = IRExprTag.Iex_ITE
 
     def __init__(self, cond, iffalse, iftrue):
         self.cond = cond
@@ -639,7 +649,7 @@ class ITE(IRExpr):
         if condty is None or falsety is None or truety is None:
             return None
 
-        if condty != "Ity_I1":
+        if condty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return None
 
@@ -657,10 +667,10 @@ class CCall(IRExpr):
 
     __slots__ = ["retty", "cee", "args"]
 
-    tag = "Iex_CCall"
+    tag = IRExprTag.Iex_CCall
 
-    def __init__(self, retty, cee, args):
-        self.retty = retty
+    def __init__(self, retty: IRType | str, cee, args):
+        self.retty = IRType.coerce(retty)
         self.cee = cee
         self.args = tuple(args)
 
@@ -686,7 +696,7 @@ class CCall(IRExpr):
         args = [IRExpr._from_c(arg) for arg in c_expr.Iex.CCall.args]
 
         return CCall(
-            get_enum_from_int(c_expr.Iex.CCall.retty, "IRType"), IRCallee._from_c(c_expr.Iex.CCall.cee), tuple(args)
+            get_enum_from_int(c_expr.Iex.CCall.retty, IRType), IRCallee._from_c(c_expr.Iex.CCall.cee), tuple(args)
         )
 
     def result_type(self, tyenv):
@@ -697,7 +707,7 @@ def get_op_retty(op):
     return op_arg_types(op)[0]
 
 
-op_signatures: dict[str, tuple[str, tuple[str, ...]]] = {}
+op_signatures: dict[IROp | str, tuple[IRType | str, tuple[IRType | str, ...]]] = {}
 
 
 def _request_op_type_from_cache(op):
@@ -712,9 +722,9 @@ def _request_op_type_from_libvex(op):
         numargs = arg_ty_vals.index(pvc.Ity_INVALID)
     except ValueError:
         numargs = 4
-    args_tys_list = [get_enum_from_int(arg_ty_vals[i], "IRType") for i in range(numargs)]
+    args_tys_list = [get_enum_from_int(arg_ty_vals[i], IRType) for i in range(numargs)]
 
-    op_ty_sig = (get_enum_from_int(res_ty, "IRType"), tuple(args_tys_list))
+    op_ty_sig = (get_enum_from_int(res_ty, IRType), tuple(args_tys_list))
     op_signatures[op] = op_ty_sig
     return op_ty_sig
 
@@ -727,8 +737,8 @@ class PyvexTypeErrorException(Exception):
     pass
 
 
-def int_type_for_size(size):
-    return "Ity_I%d" % size
+def int_type_for_size(size) -> IRType | str:
+    return IRType.coerce("Ity_I%d" % size)
 
 
 # precompiled regexes
@@ -894,4 +904,4 @@ def enum_to_expr_class(tag_enum):
     try:
         return enum_to_expr_mapping[tag_enum]
     except KeyError:
-        raise KeyError("Cannot find expression class for type %s." % get_enum_from_int(tag_enum, "IRExprTag"))
+        raise KeyError("Cannot find expression class for type %s." % get_enum_from_int(tag_enum, IRExprTag))

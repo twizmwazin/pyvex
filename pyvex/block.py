@@ -6,7 +6,7 @@ from . import expr, stmt
 from .const import U1, get_type_size
 from .const_val import ConstVal
 from .data_ref import DataRef
-from .enums import VEXObject
+from .enums import IRJumpKind, IRType, VEXObject, get_enum_from_int
 from .errors import SkipStatementsError
 from .expr import Const, RdTmp
 from .stmt import (
@@ -19,7 +19,6 @@ from .stmt import (
     IRStmt,
     LoadG,
     WrTmp,
-    get_enum_from_int,
 )
 from .types import Arch
 
@@ -41,7 +40,7 @@ class IRSB(VEXObject):
     :vartype next:          :class:`IRExpr`
     :ivar int offsIP:       The offset of the instruction pointer in the VEX guest state
     :ivar int stmts_used:   The number of statements in this IRSB
-    :ivar str jumpkind:     The type of this block's default jump (call, boring, syscall, etc) as a VEX enum string
+    :ivar IRJumpKind jumpkind: The type of this block's default jump (call, boring, syscall, etc)
     :ivar bool direct_next: Whether this block ends with a direct (not indirect) jump or branch
     :ivar int size:         The size of this block in bytes
     :ivar int addr:         The address of this basic block, i.e. the address in the first IMark
@@ -130,7 +129,7 @@ class IRSB(VEXObject):
         self.statements: list[IRStmt] = []
         self.next: IRExpr = Const(U1(0))
         self._tyenv: Optional["IRTypeEnv"] = None
-        self.jumpkind: str = "UNSET"
+        self.jumpkind: IRJumpKind | str | None = "UNSET"
         self._direct_next: bool | None = None
         self._size: int | None = None
         self._instructions: int | None = None
@@ -322,7 +321,7 @@ class IRSB(VEXObject):
 
             # Type assertions
             assert isinstance(self.next, expr.IRExpr), "Next expression is not an expression"
-            assert type(self.jumpkind is str), "Jumpkind is not a string"
+            assert isinstance(self.jumpkind, str), "Jumpkind is not a string"
             assert self.jumpkind.startswith("Ijk_"), "Jumpkind is not a jumpkind enum"
             assert self.tyenv.typecheck(), "Type environment contains invalid types"
 
@@ -368,7 +367,7 @@ class IRSB(VEXObject):
         irsb.tyenv = tyenv
         irsb.statements = stmts
         irsb.next = next_expr
-        irsb.jumpkind = jumpkind
+        irsb.jumpkind = IRJumpKind.coerce(jumpkind)
         irsb._direct_next = irsb._is_defaultexit_direct_jump()
 
         return irsb
@@ -535,7 +534,7 @@ class IRSB(VEXObject):
         """
         Checks if the default of this IRSB a direct jump or not.
         """
-        if not (self.jumpkind == "Ijk_InvalICache" or self.jumpkind == "Ijk_Boring" or self.jumpkind == "Ijk_Call"):
+        if self.jumpkind not in (IRJumpKind.Ijk_InvalICache, IRJumpKind.Ijk_Boring, IRJumpKind.Ijk_Call):
             return False
 
         target = self.default_exit_target
@@ -555,7 +554,7 @@ class IRSB(VEXObject):
             self.tyenv = None
 
         self.next = expr.IRExpr._from_c(c_irsb.next)
-        self.jumpkind = get_enum_from_int(c_irsb.jumpkind, "IRJumpKind")
+        self.jumpkind = get_enum_from_int(c_irsb.jumpkind, IRJumpKind)
         self._size = lift_r.size
         self.is_noop_block = lift_r.is_noop_block == 1
         self.uses_x87_stack = lift_r.uses_x87_stack == 1
@@ -612,7 +611,7 @@ class IRSB(VEXObject):
         self.next = nxt
         if tyenv is not None:
             self.tyenv = tyenv
-        self.jumpkind = jumpkind
+        self.jumpkind = IRJumpKind.coerce(jumpkind)
         self._direct_next = direct_next
         self._size = size
         self._instructions = instructions
@@ -640,24 +639,24 @@ class IRTypeEnv(VEXObject):
     """
     An IR type environment.
 
-    :ivar types:        A list of the types of all the temporaries in this block as VEX enum strings.
+    :ivar types:        A list of the types of all the temporaries in this block.
                         `types[3]` is the type of t3.
-    :vartype types:     list of str
+    :vartype types:     list of :class:`IRType`
     """
 
     __slots__ = ["types", "wordty"]
 
     def __init__(self, arch, types=None):
         VEXObject.__init__(self)
-        self.types = [] if types is None else types
-        self.wordty = "Ity_I%d" % arch.bits
+        self.types: list[IRType | str] = [] if types is None else types
+        self.wordty = IRType.coerce("Ity_I%d" % arch.bits)
 
     def __str__(self):
         return " ".join(("t%d:%s" % (i, t)) for i, t in enumerate(self.types))
 
-    def lookup(self, tmp: int) -> str:
+    def lookup(self, tmp: int) -> IRType | str:
         """
-        Return the type of temporary variable `tmp` as an enum string
+        Return the type of temporary variable `tmp`
         """
         if tmp < 0 or tmp > self.types_used:
             log.debug("Invalid temporary number %d", tmp)
@@ -671,7 +670,7 @@ class IRTypeEnv(VEXObject):
         """
         Add a new tmp of type `ty` to the environment. Returns the number of the new tmp.
         """
-        self.types.append(ty)
+        self.types.append(IRType.coerce(ty))
         return self.types_used - 1
 
     @property
@@ -680,7 +679,7 @@ class IRTypeEnv(VEXObject):
 
     @staticmethod
     def _from_c(arch, c_tyenv):
-        return IRTypeEnv(arch, [get_enum_from_int(ty, "IRType") for ty in c_tyenv.types])
+        return IRTypeEnv(arch, [get_enum_from_int(ty, IRType) for ty in c_tyenv.types])
 
     def typecheck(self):
         for ty in self.types:

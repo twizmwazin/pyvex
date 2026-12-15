@@ -1,6 +1,7 @@
 import copy
 
 from pyvex import const, expr, stmt
+from pyvex.enums import IRExprTag, IRJumpKind, IRStmtTag, IRType
 
 from .post_processor import Postprocessor
 
@@ -48,12 +49,16 @@ class ZeroDivisionPostProcessor(Postprocessor):
         insertions = []
         last_ip = 0
         for i, s in enumerate(self.irsb.statements):
-            if s.tag == "Ist_IMark":
+            if s.tag == IRStmtTag.Ist_IMark:
                 last_ip = s.addr
-            if s.tag == "Ist_WrTmp" and s.data.tag == "Iex_Binop" and ("Div" in s.data.op or "Mod" in s.data.op):
+            if (
+                s.tag == IRStmtTag.Ist_WrTmp
+                and s.data.tag == IRExprTag.Iex_Binop
+                and ("Div" in s.data.op or "Mod" in s.data.op)
+            ):
                 arg_size = s.data.args[1].result_size(self.irsb.tyenv)
                 cmp_args = [copy.copy(s.data.args[1]), expr.Const(const.vex_int_class(arg_size)(0))]
-                cmp_tmp = self.irsb.tyenv.add("Ity_I1")
+                cmp_tmp = self.irsb.tyenv.add(IRType.Ity_I1)
                 insertions.append((i, stmt.WrTmp(cmp_tmp, expr.Binop("Iop_CmpEQ%d" % arg_size, cmp_args))))
                 insertions.append(
                     (
@@ -61,7 +66,7 @@ class ZeroDivisionPostProcessor(Postprocessor):
                         stmt.Exit(
                             expr.RdTmp.get_instance(cmp_tmp),
                             const.vex_int_class(self.irsb.arch.bits)(last_ip),
-                            "Ijk_SigFPE_IntDiv",
+                            IRJumpKind.Ijk_SigFPE_IntDiv,
                             self.irsb.offsIP,
                         ),
                     )

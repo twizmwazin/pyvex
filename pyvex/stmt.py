@@ -6,7 +6,20 @@ from typing import TYPE_CHECKING
 
 from . import expr
 from .const import IRConst
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import (
+    IRCallee,
+    IREffect,
+    IREndness,
+    IRJumpKind,
+    IRLoadGOp,
+    IRMBusEvent,
+    IRRegArray,
+    IRStmtTag,
+    IRType,
+    VEXObject,
+    get_enum_from_int,
+    get_int_from_enum,
+)
 from .errors import PyVEXError
 from .expr import Const, Get, IRExpr
 from .native import pvc
@@ -22,7 +35,7 @@ class IRStmt(VEXObject):
     IR statements in VEX represents operations with side-effects.
     """
 
-    tag: str
+    tag: IRStmtTag
     tag_int = 0  # set automatically at bottom of file
 
     __slots__ = []
@@ -57,7 +70,7 @@ class IRStmt(VEXObject):
         try:
             stmt_class = enum_to_stmt_class(c_stmt.tag)
         except KeyError:
-            raise PyVEXError("Unknown/unsupported IRStmtTag %s.\n" % get_enum_from_int(c_stmt.tag, "IRStmtTag"))
+            raise PyVEXError("Unknown/unsupported IRStmtTag %s.\n" % get_enum_from_int(c_stmt.tag, IRStmtTag))
         return stmt_class._from_c(c_stmt)
 
     def typecheck(self, tyenv: IRTypeEnv) -> bool:  # pylint: disable=unused-argument,no-self-use
@@ -104,7 +117,7 @@ class NoOp(IRStmt):
 
     __slots__ = []
 
-    tag = "Ist_NoOp"
+    tag = IRStmtTag.Ist_NoOp
 
     def pp_str(self, reg_name=None, arch=None, tyenv=None):
         return "IR-NoOp"
@@ -123,7 +136,7 @@ class IMark(IRStmt):
 
     __slots__ = ["addr", "len", "delta"]
 
-    tag = "Ist_IMark"
+    tag = IRStmtTag.Ist_IMark
 
     def __init__(self, addr: int, length: int, delta: int):
         self.addr = addr
@@ -145,7 +158,7 @@ class AbiHint(IRStmt):
 
     __slots__ = ["base", "len", "nia"]
 
-    tag = "Ist_AbiHint"
+    tag = IRStmtTag.Ist_AbiHint
 
     def __init__(self, base, length, nia):
         self.base = base
@@ -169,7 +182,7 @@ class Put(IRStmt):
 
     __slots__ = ["data", "offset"]
 
-    tag = "Ist_Put"
+    tag = IRStmtTag.Ist_Put
 
     def __init__(self, data: IRExpr, offset: int):
         self.data = data
@@ -200,7 +213,7 @@ class PutI(IRStmt):
 
     __slots__ = ["descr", "ix", "data", "bias"]
 
-    tag = "Ist_PutI"
+    tag = IRStmtTag.Ist_PutI
 
     def __init__(self, descr, ix, data, bias):
         self.descr = descr
@@ -238,7 +251,7 @@ class WrTmp(IRStmt):
 
     __slots__ = ["data", "tmp"]
 
-    tag = "Ist_WrTmp"
+    tag = IRStmtTag.Ist_WrTmp
 
     def __init__(self, tmp, data: IRExpr):
         self.tmp = tmp
@@ -276,12 +289,12 @@ class Store(IRStmt):
 
     __slots__ = ["addr", "data", "end"]
 
-    tag = "Ist_Store"
+    tag = IRStmtTag.Ist_Store
 
-    def __init__(self, addr: IRExpr, data: IRExpr, end: str):
+    def __init__(self, addr: IRExpr, data: IRExpr, end: IREndness | str):
         self.addr = addr
         self.data = data
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -295,7 +308,7 @@ class Store(IRStmt):
         return Store(
             IRExpr._from_c(c_stmt.Ist.Store.addr),
             IRExpr._from_c(c_stmt.Ist.Store.data),
-            get_enum_from_int(c_stmt.Ist.Store.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.Store.end, IREndness),
         )
 
     def typecheck(self, tyenv):
@@ -308,7 +321,7 @@ class Store(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
         return True
@@ -321,7 +334,7 @@ class CAS(IRStmt):
 
     __slots__ = ["addr", "dataLo", "dataHi", "expdLo", "expdHi", "oldLo", "oldHi", "end"]
 
-    tag = "Ist_CAS"
+    tag = IRStmtTag.Ist_CAS
 
     def __init__(self, addr, dataLo, dataHi, expdLo, expdHi, oldLo, oldHi, end):
         self.addr = addr
@@ -331,7 +344,7 @@ class CAS(IRStmt):
         self.expdHi = expdHi
         self.oldLo = oldLo
         self.oldHi = oldHi
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -352,7 +365,7 @@ class CAS(IRStmt):
             IRExpr._from_c(c_stmt.Ist.CAS.details.expdHi),
             c_stmt.Ist.CAS.details.oldLo,
             c_stmt.Ist.CAS.details.oldHi,
-            get_enum_from_int(c_stmt.Ist.CAS.details.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.CAS.details.end, IREndness),
         )
 
     def typecheck(self, tyenv):
@@ -362,7 +375,7 @@ class CAS(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -407,13 +420,13 @@ class LLSC(IRStmt):
 
     __slots__ = ["addr", "storedata", "result", "end"]
 
-    tag = "Ist_LLSC"
+    tag = IRStmtTag.Ist_LLSC
 
-    def __init__(self, addr: IRExpr, storedata: IRExpr, result: int, end: str):
+    def __init__(self, addr: IRExpr, storedata: IRExpr, result: int, end: IREndness | str):
         self.addr = addr
         self.storedata = storedata
         self.result = result
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -431,7 +444,7 @@ class LLSC(IRStmt):
             IRExpr._from_c(c_stmt.Ist.LLSC.addr),
             IRExpr._from_c(c_stmt.Ist.LLSC.storedata),
             c_stmt.Ist.LLSC.result,
-            get_enum_from_int(c_stmt.Ist.LLSC.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.LLSC.end, IREndness),
         )
 
     def typecheck(self, tyenv):
@@ -441,7 +454,7 @@ class LLSC(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -451,7 +464,7 @@ class LLSC(IRStmt):
             if storety is None:
                 return False
 
-            if tyenv.lookup(self.result) != "Ity_I1":
+            if tyenv.lookup(self.result) != IRType.Ity_I1:
                 log.debug("result tmp must be Ity_I1")
                 return False
 
@@ -461,30 +474,30 @@ class LLSC(IRStmt):
 class MBE(IRStmt):
     __slots__ = ["event"]
 
-    tag = "Ist_MBE"
+    tag = IRStmtTag.Ist_MBE
 
-    def __init__(self, event):
-        self.event = event
+    def __init__(self, event: IRMBusEvent | str):
+        self.event = IRMBusEvent.coerce(event)
 
     def pp_str(self, reg_name=None, arch=None, tyenv=None):
         return "MBusEvent-" + self.event
 
     @staticmethod
     def _from_c(c_stmt):
-        return MBE(get_enum_from_int(c_stmt.Ist.MBE.event, "IRMBusEvent"))
+        return MBE(get_enum_from_int(c_stmt.Ist.MBE.event, IRMBusEvent))
 
 
 class Dirty(IRStmt):
     __slots__ = ["cee", "guard", "args", "tmp", "mFx", "mAddr", "mSize", "nFxState"]
 
-    tag = "Ist_Dirty"
+    tag = IRStmtTag.Ist_Dirty
 
     def __init__(self, cee, guard, args, tmp, mFx, mAddr, mSize, nFxState):
         self.cee = cee
         self.guard = guard
         self.args = tuple(args)
         self.tmp = tmp
-        self.mFx = mFx
+        self.mFx = IREffect.coerce(mFx)
         self.mAddr = mAddr
         self.mSize = mSize
         self.nFxState = nFxState
@@ -511,7 +524,7 @@ class Dirty(IRStmt):
             IRExpr._from_c(c_stmt.Ist.Dirty.details.guard),
             tuple(args),
             c_stmt.Ist.Dirty.details.tmp,
-            get_enum_from_int(c_stmt.Ist.Dirty.details.mFx, "IREffect"),
+            get_enum_from_int(c_stmt.Ist.Dirty.details.mFx, IREffect),
             IRExpr._from_c(c_stmt.Ist.Dirty.details.mAddr),
             c_stmt.Ist.Dirty.details.mSize,
             c_stmt.Ist.Dirty.details.nFxState,
@@ -525,13 +538,13 @@ class Exit(IRStmt):
 
     __slots__ = ["guard", "dst", "offsIP", "jk"]
 
-    tag = "Ist_Exit"
+    tag = IRStmtTag.Ist_Exit
 
-    def __init__(self, guard: IRExpr, dst: IRConst, jk: str, offsIP: int):
+    def __init__(self, guard: IRExpr, dst: IRConst, jk: IRJumpKind | str, offsIP: int):
         self.guard = guard
         self.dst = dst
         self.offsIP = offsIP
-        self.jk = jk
+        self.jk = IRJumpKind.coerce(jk)
 
     @property
     def jumpkind(self):
@@ -555,7 +568,7 @@ class Exit(IRStmt):
         return Exit(
             IRExpr._from_c(c_stmt.Ist.Exit.guard),
             IRConst._from_c(c_stmt.Ist.Exit.dst),
-            get_enum_from_int(c_stmt.Ist.Exit.jk, "IRJumpKind"),
+            get_enum_from_int(c_stmt.Ist.Exit.jk, IRJumpKind),
             c_stmt.Ist.Exit.offsIP,
         )
 
@@ -566,7 +579,7 @@ class Exit(IRStmt):
         guardty = self.guard.typecheck(tyenv)
         if guardty is None:
             return False
-        if guardty != "Ity_I1":
+        if guardty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return False
         return True
@@ -579,19 +592,19 @@ class LoadG(IRStmt):
 
     __slots__ = ["addr", "alt", "guard", "dst", "cvt", "end", "cvt_types"]
 
-    tag = "Ist_LoadG"
+    tag = IRStmtTag.Ist_LoadG
 
-    def __init__(self, end: str, cvt: str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
+    def __init__(self, end: IREndness | str, cvt: IRLoadGOp | str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
         self.addr = addr
         self.alt = alt
         self.guard = guard
         self.dst = dst
-        self.cvt = cvt
-        self.end = end
+        self.cvt = IRLoadGOp.coerce(cvt)
+        self.end = IREndness.coerce(end)
 
         # TODO separate this from the pyvex C implementation
         type_out, type_in = pvc.typeOfIRLoadGOp(get_int_from_enum(self.cvt))
-        self.cvt_types = (get_enum_from_int(type_in, "IRType"), get_enum_from_int(type_out, "IRType"))
+        self.cvt_types = (get_enum_from_int(type_in, IRType), get_enum_from_int(type_out, IRType))
 
     @property
     def endness(self):
@@ -610,8 +623,8 @@ class LoadG(IRStmt):
     @staticmethod
     def _from_c(c_stmt):
         return LoadG(
-            get_enum_from_int(c_stmt.Ist.LoadG.details.end, "IREndness"),
-            get_enum_from_int(c_stmt.Ist.LoadG.details.cvt, "IRLoadGOp"),
+            get_enum_from_int(c_stmt.Ist.LoadG.details.end, IREndness),
+            get_enum_from_int(c_stmt.Ist.LoadG.details.cvt, IRLoadGOp),
             c_stmt.Ist.LoadG.details.dst,
             IRExpr._from_c(c_stmt.Ist.LoadG.details.addr),
             IRExpr._from_c(c_stmt.Ist.LoadG.details.alt),
@@ -625,7 +638,7 @@ class LoadG(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -638,17 +651,17 @@ class LoadG(IRStmt):
         # The conversion decides the result width: the Ident* conversions keep
         # the loaded width, everything else widens to 32 bits.
         ident_widths = {
-            "ILGop_IdentV128": "Ity_V128",
-            "ILGop_Ident64": "Ity_I64",
-            "ILGop_Ident32": "Ity_I32",
-            "ILGop_Ident16": "Ity_I16",
-            "ILGop_Ident8": "Ity_I8",
+            IRLoadGOp.ILGop_IdentV128: IRType.Ity_V128,
+            IRLoadGOp.ILGop_Ident64: IRType.Ity_I64,
+            IRLoadGOp.ILGop_Ident32: IRType.Ity_I32,
+            IRLoadGOp.ILGop_Ident16: IRType.Ity_I16,
+            IRLoadGOp.ILGop_Ident8: IRType.Ity_I8,
         }
-        expected = ident_widths.get(self.cvt, "Ity_I32")
+        expected = ident_widths.get(self.cvt, IRType.Ity_I32)
         if dstty != expected or altty != expected:
             log.debug("dst and alt must be %s for %s", expected, self.cvt)
             return False
-        if guardty != "Ity_I1":
+        if guardty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return False
         if not self.cvt.startswith("ILGop_"):
@@ -664,13 +677,13 @@ class StoreG(IRStmt):
 
     __slots__ = ["addr", "data", "guard", "end"]
 
-    tag = "Ist_StoreG"
+    tag = IRStmtTag.Ist_StoreG
 
     def __init__(self, end, addr, data, guard):
         self.addr = addr
         self.data = data
         self.guard = guard
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -682,7 +695,7 @@ class StoreG(IRStmt):
     @staticmethod
     def _from_c(c_stmt):
         return StoreG(
-            get_enum_from_int(c_stmt.Ist.StoreG.details.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.StoreG.details.end, IREndness),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.addr),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.data),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.guard),
@@ -695,7 +708,7 @@ class StoreG(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -704,7 +717,7 @@ class StoreG(IRStmt):
 
         if guardty is None or dataty is None:
             return False
-        if guardty != "Ity_I1":
+        if guardty != IRType.Ity_I1:
             log.debug("guard must be Ity_I1")
             return False
         return True
@@ -738,4 +751,4 @@ def enum_to_stmt_class(tag_enum):
     try:
         return enum_to_stmt_mapping[tag_enum]
     except KeyError:
-        raise KeyError("No statement class for tag %s." % get_enum_from_int(tag_enum, "IRStmtTag"))
+        raise KeyError("No statement class for tag %s." % get_enum_from_int(tag_enum, IRStmtTag))
