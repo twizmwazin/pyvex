@@ -5,7 +5,7 @@ import re
 from typing import TYPE_CHECKING
 
 from .const import U8, U16, U32, U64, IRConst, get_type_size
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IROp, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .native import pvc
 
@@ -303,8 +303,8 @@ class Qop(IRExpr):
 
     tag = "Iex_Qop"
 
-    def __init__(self, op, args):
-        self.op = op
+    def __init__(self, op: IROp | str, args):
+        self.op = IROp.coerce(op)
         self.args = args
 
     def _pp_str(self):
@@ -319,7 +319,7 @@ class Qop(IRExpr):
     @staticmethod
     def _from_c(c_expr):
         return Qop(
-            get_enum_from_int(c_expr.Iex.Qop.details.op, "IROp"),
+            get_enum_from_int(c_expr.Iex.Qop.details.op, IROp),
             [
                 IRExpr._from_c(arg)
                 for arg in [
@@ -368,8 +368,8 @@ class Triop(IRExpr):
 
     tag = "Iex_Triop"
 
-    def __init__(self, op, args):
-        self.op = op
+    def __init__(self, op: IROp | str, args):
+        self.op = IROp.coerce(op)
         self.args = args
 
     def _pp_str(self):
@@ -384,7 +384,7 @@ class Triop(IRExpr):
     @staticmethod
     def _from_c(c_expr):
         return Triop(
-            get_enum_from_int(c_expr.Iex.Triop.details.op, "IROp"),
+            get_enum_from_int(c_expr.Iex.Triop.details.op, IROp),
             [
                 IRExpr._from_c(arg)
                 for arg in [c_expr.Iex.Triop.details.arg1, c_expr.Iex.Triop.details.arg2, c_expr.Iex.Triop.details.arg3]
@@ -424,18 +424,18 @@ class Binop(IRExpr):
 
     tag = "Iex_Binop"
 
-    def __init__(self, op, args, op_int=None):
+    def __init__(self, op: IROp | str | None, args, op_int=None):
         self.op_int = op_int
         self.args = args
-        self._op = op if op is not None else None
+        self._op = IROp.coerce(op) if op is not None else None
 
     def _pp_str(self):
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
 
     @property
-    def op(self):
+    def op(self) -> IROp | str:
         if self._op is None:
-            self._op = get_enum_from_int(self.op_int, "IROp")
+            self._op = get_enum_from_int(self.op_int, IROp)
         return self._op
 
     @property
@@ -482,8 +482,8 @@ class Unop(IRExpr):
 
     tag = "Iex_Unop"
 
-    def __init__(self, op: str, args: list[IRExpr]):
-        self.op = op
+    def __init__(self, op: IROp | str, args: list[IRExpr]):
+        self.op = IROp.coerce(op)
         self.args = args
 
     def _pp_str(self):
@@ -497,7 +497,7 @@ class Unop(IRExpr):
 
     @staticmethod
     def _from_c(c_expr):
-        return Unop(get_enum_from_int(c_expr.Iex.Unop.op, "IROp"), [IRExpr._from_c(c_expr.Iex.Unop.arg)])
+        return Unop(get_enum_from_int(c_expr.Iex.Unop.op, IROp), [IRExpr._from_c(c_expr.Iex.Unop.arg)])
 
     def result_type(self, tyenv):
         return get_op_retty(self.op)
@@ -697,7 +697,7 @@ def get_op_retty(op):
     return op_arg_types(op)[0]
 
 
-op_signatures: dict[str, tuple[str, tuple[str, ...]]] = {}
+op_signatures: dict[IROp | str, tuple[str, tuple[str, ...]]] = {}
 
 
 def _request_op_type_from_cache(op):
