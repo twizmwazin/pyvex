@@ -1,3 +1,4 @@
+from enum import IntEnum
 from typing import Any
 
 from .native import pvc
@@ -26,6 +27,40 @@ class VEXObject:
             if isinstance(lst_val, list):
                 values[i] = tuple(lst_val)
         return stable_hash(tuple([type(self)] + values))
+
+
+class VexEndness(IntEnum):
+    """
+    The endness of a libVEX guest, as passed to libVEX in the archinfo.
+    """
+
+    VexEndness_INVALID = pvc.VexEndness_INVALID
+    VexEndnessLE = pvc.VexEndnessLE
+    VexEndnessBE = pvc.VexEndnessBE
+
+
+class VexRegisterUpdates(IntEnum):
+    """
+    How precisely libVEX should keep the guest state up to date.
+    """
+
+    VexRegUpd_INVALID = pvc.VexRegUpd_INVALID
+    VexRegUpdSpAtMemAccess = pvc.VexRegUpdSpAtMemAccess
+    VexRegUpdUnwindregsAtMemAccess = pvc.VexRegUpdUnwindregsAtMemAccess
+    VexRegUpdAllregsAtMemAccess = pvc.VexRegUpdAllregsAtMemAccess
+    VexRegUpdAllregsAtEachInsn = pvc.VexRegUpdAllregsAtEachInsn
+    VexRegUpdLdAllregsAtEachInsn = pvc.VexRegUpdLdAllregsAtEachInsn
+
+
+class DataRefTypes(IntEnum):
+    """
+    The type of the data that a :class:`pyvex.data_ref.DataRef` refers to.
+    """
+
+    Dt_Unknown = pvc.Dt_Unknown
+    Dt_Integer = pvc.Dt_Integer
+    Dt_FP = pvc.Dt_FP
+    Dt_StoreInteger = pvc.Dt_StoreInteger
 
 
 class IRCallee(VEXObject):
@@ -181,14 +216,14 @@ for _name, _value in sorted(item for members in pvc.enums.values() for item in m
 _build_type_tables()
 
 
-def vex_endness_from_string(endness_str):
-    return getattr(pvc, endness_str)
+def vex_endness_from_string(endness_str: str) -> VexEndness:
+    return VexEndness[endness_str]
 
 
 def default_vex_archinfo() -> dict[str, Any]:
     return {
         "hwcaps": 0,
-        "endness": vex_endness_from_string("VexEndnessLE"),
+        "endness": VexEndness.VexEndnessLE,
         "ppc_icache_line_szB": 0,
         "ppc_dcbz_szB": 0,
         "ppc_dcbzl_szB": 0,

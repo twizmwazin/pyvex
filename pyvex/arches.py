@@ -1,5 +1,5 @@
 from ._register_info import REGISTER_OFFSETS
-from .enums import default_vex_archinfo, vex_endness_from_string
+from .enums import VexEndness, default_vex_archinfo
 from .native import pvc
 from .types import Register
 
@@ -50,7 +50,7 @@ class PyvexArch:
         ]
         self.vex_archinfo = default_vex_archinfo()
         if memory_endness == "Iend_BE":
-            self.vex_archinfo["endness"] = vex_endness_from_string("VexEndnessBE")
+            self.vex_archinfo["endness"] = VexEndness.VexEndnessBE
 
     def __repr__(self):
         return f"<PyvexArch {self.name}>"

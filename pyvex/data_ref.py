@@ -1,17 +1,19 @@
+from .enums import DataRefTypes
+
+_DATA_REF_TYPE_STRS = {
+    DataRefTypes.Dt_Unknown: "unknown",
+    DataRefTypes.Dt_Integer: "integer",
+    DataRefTypes.Dt_FP: "fp",
+    DataRefTypes.Dt_StoreInteger: "integer(store)",
+}
+_DATA_REF_TYPES = {int(member): member for member in DataRefTypes}
+
+
 def data_ref_type_str(dref_enum):
     """
     Translate an ``enum DataRefTypes`` value into a string representation.
     """
-    if dref_enum == 0x9000:
-        return "unknown"
-    elif dref_enum == 0x9001:
-        return "integer"
-    elif dref_enum == 0x9002:
-        return "fp"
-    elif dref_enum == 0x9003:
-        return "integer(store)"
-    else:
-        return "INVALID"
+    return _DATA_REF_TYPE_STRS.get(dref_enum, "INVALID")
 
 
 class DataRef:
@@ -20,7 +22,7 @@ class DataRef:
 
     :ivar data_addr:    The address of the data being accessed
     :ivar data_size:    The size of the data being accessed, in bytes
-    :ivar data_type:    The type of the data, a DataRefTypes enum.
+    :ivar data_type:    The type of the data, a :class:`pyvex.enums.DataRefTypes`.
     :ivar stmt_idx:     The IRSB statement index containing the data access
     :ivar ins_addr:     The address of the instruction performing the data access
     """
@@ -30,7 +32,7 @@ class DataRef:
     def __init__(self, data_addr, data_size, data_type, stmt_idx, ins_addr):
         self.data_addr = data_addr
         self.data_size = data_size
-        self.data_type = data_type
+        self.data_type = _DATA_REF_TYPES.get(data_type, data_type)
         self.stmt_idx = stmt_idx
         self.ins_addr = ins_addr
 

@@ -29,9 +29,12 @@ from .arches import (
 from .block import IRSB, IRTypeEnv
 from .const import get_type_size, get_type_spec_size, tag_to_const_class
 from .enums import (
+    DataRefTypes,
     IRCallee,
     IRRegArray,
+    VexEndness,
     VEXObject,
+    VexRegisterUpdates,
     default_vex_archinfo,
     get_enum_from_int,
     get_int_from_enum,
@@ -59,9 +62,12 @@ __all__ = [
     "get_type_spec_size",
     "irop_enums_to_ints",
     "tag_to_const_class",
+    "DataRefTypes",
     "IRCallee",
     "IRRegArray",
+    "VexEndness",
     "VEXObject",
+    "VexRegisterUpdates",
     "default_vex_archinfo",
     "get_enum_from_int",
     "get_int_from_enum",
