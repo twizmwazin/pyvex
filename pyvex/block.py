@@ -4,6 +4,7 @@ import copy
 import logging
 from collections.abc import Buffer, Iterator, Sequence
 from typing import cast
+
 from . import expr, stmt
 from .const import U1, IRConst, get_type_size
 from .const_val import ConstVal
@@ -490,10 +491,7 @@ class IRSB(VEXObject):
         The constants (excluding updates of the program counter) in the IRSB as :class:`pyvex.const.IRConst`.
         """
         return [
-            c
-            for s in self.statements
-            if not (type(s) is stmt.Put and s.offset == self.offsIP)
-            for c in s.constants
+            c for s in self.statements if not (type(s) is stmt.Put and s.offset == self.offsIP) for c in s.constants
         ]
 
     @property

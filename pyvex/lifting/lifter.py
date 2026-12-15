@@ -1,5 +1,6 @@
 from collections.abc import Buffer
 from typing import Any
+
 from pyvex.block import IRSB
 from pyvex.types import Arch
 
@@ -49,7 +50,6 @@ class Lifter:
     REQUIRE_DATA_C = False
     REQUIRE_DATA_PY = False
 
-
     data: Buffer
     bytes_offset: int | None
     opt_level: int
@@ -69,6 +69,7 @@ class Lifter:
     disasm: bool
     dump_irsb: bool
     vex_archinfo: dict[str, Any] | None
+
     def __init__(self, arch: Arch, addr: int):
         self.arch = arch
         self.addr = addr

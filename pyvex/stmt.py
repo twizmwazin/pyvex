@@ -500,10 +500,10 @@ class Dirty(IRStmt):
         guard: IRExpr,
         args: Iterable[IRExpr],
         tmp: int,
-        mFx: str,
+        mFx: str | None,
         mAddr: IRExpr | None,
-        mSize: int,
-        nFxState: int,
+        mSize: int | None,
+        nFxState: int | None,
     ):
         self.cee = cee
         self.guard = guard

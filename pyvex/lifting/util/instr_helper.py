@@ -1,13 +1,28 @@
+from __future__ import annotations
+
 import abc
 import string
+from collections.abc import Callable, Iterable, Sequence
+from typing import Any, TypeVar, cast
 
 import bitstring
 
 from pyvex.expr import IRExpr, RdTmp
+from pyvex.types import Arch
 
 from .lifter_helper import ParseError
 from .syntax_wrapper import VexValue
 from .vex_helper import IRSBCustomizer, JumpKind, vex_int_class
+
+_R = TypeVar("_R")
+
+
+def _operands_vary(fn: Callable[..., _R]) -> Callable[..., _R]:
+    """
+    Marks a method that takes the operands of the instruction. Subclasses define it with the operands that their
+    ``fetch_operands`` gives, however many those are, so its parameters are not checked against the ones here.
+    """
+    return fn
 
 
 class Instruction(metaclass=abc.ABCMeta):
@@ -69,8 +84,21 @@ class Instruction(metaclass=abc.ABCMeta):
 
     data: dict[str, str]
     irsb_c: IRSBCustomizer
+    rawbits: str
 
-    def __init__(self, bitstrm, arch, addr):
+    bin_format: str
+    """
+    Read the documentation of the class to understand what a bin format string is
+    """
+
+    name: str
+    """
+    Name of the instruction
+
+    Can be useful to name the instruction when there's an error related to it
+    """
+
+    def __init__(self, bitstrm: bitstring.ConstBitStream, arch: Arch, addr: int):
         """
         Create an instance of the instruction
 
@@ -83,38 +111,24 @@ class Instruction(metaclass=abc.ABCMeta):
         self.bitwidth = len(self.bin_format)
         self.data = self.parse(bitstrm)
 
-    @property
-    @abc.abstractmethod
-    def bin_format(self) -> str:
-        """
-        Read the documentation of the class to understand what a bin format string is
-
-        :return: str bin format string
-        """
-
-    @property
-    @abc.abstractmethod
-    def name(self) -> str:
-        """
-        Name of the instruction
-
-        Can be useful to name the instruction when there's an error related to it
-        """
-
-    def __call__(self, irsb_c, past_instructions, future_instructions):
+    def __call__(
+        self, irsb_c: IRSBCustomizer, past_instructions: list[Instruction], future_instructions: list[Instruction]
+    ) -> None:
         self.lift(irsb_c, past_instructions, future_instructions)
 
-    def mark_instruction_start(self):
+    def mark_instruction_start(self) -> None:
         self.irsb_c.imark(self.addr, self.bytewidth, 0)
 
-    def fetch_operands(self):  # pylint: disable=no-self-use
+    def fetch_operands(self) -> Sequence[Any]:  # pylint: disable=no-self-use
         """
         Get the operands out of memory or registers
         Return a tuple of operands for the instruction
         """
         return ()
 
-    def lift(self, irsb_c: IRSBCustomizer, past_instructions, future_instructions):  # pylint: disable=unused-argument
+    def lift(
+        self, irsb_c: IRSBCustomizer, past_instructions: list[Instruction], future_instructions: list[Instruction]
+    ) -> None:  # pylint: disable=unused-argument
         """
         This is the main body of the "lifting" for the instruction.
         This can/should be overridden to provide the general flow of how instructions in your arch work.
@@ -135,7 +149,7 @@ class Instruction(metaclass=abc.ABCMeta):
         vals = list(inputs) + [retval]
         self.compute_flags(*vals)
 
-    def commit_result(self, res):
+    def commit_result(self, res: VexValue) -> None:
         """
         This where the result of the operation is written to a destination.
         This happens only if compute_result does not return None, and happens before compute_flags is called.
@@ -146,7 +160,8 @@ class Instruction(metaclass=abc.ABCMeta):
         :param args: A tuple of the results of fetch_operands and compute_result
         """
 
-    def compute_result(self, *args):  # pylint: disable=unused-argument,no-self-use
+    @_operands_vary
+    def compute_result(self, *args: Any) -> VexValue | None:  # pylint: disable=unused-argument,no-self-use
         """
         This is where the actual operation performed by your instruction, excluding the calculation of flags, should be
         performed.  Return the VexValue of the "result" of the instruction, which may
@@ -160,14 +175,17 @@ class Instruction(metaclass=abc.ABCMeta):
         """
         return None
 
-    def compute_flags(self, *args):
+    @_operands_vary
+    def compute_flags(self, *args: Any) -> None:
         """
         Most CPU architectures have "flags" that should be computed for many instructions.
         Override this to specify how that happens.  One common pattern is to define this method to call specifi methods
         to update each flag, which can then be overriden in the actual classes for each instruction.
         """
 
-    def match_instruction(self, data, bitstrm):  # pylint: disable=unused-argument,no-self-use
+    def match_instruction(
+        self, data: dict[str, str], bitstrm: bitstring.ConstBitStream
+    ) -> object:  # pylint: disable=unused-argument,no-self-use
         """
         Override this to extend the parsing functionality.
         This is great for if your arch has instruction "formats" that have an opcode that has to match.
@@ -178,14 +196,14 @@ class Instruction(metaclass=abc.ABCMeta):
         """
         return data
 
-    def parse(self, bitstrm):
+    def parse(self, bitstrm: bitstring.ConstBitStream) -> dict[str, str]:
         if self.arch.instruction_endness == "Iend_LE":
             # This arch stores its instructions in memory endian-flipped compared to the ISA.
             # To enable natural lifter-writing, we let the user write them like in the manual, and correct for
             # endness here.
             instr_bits = self._load_le_instr(bitstrm, self.bitwidth)
         else:
-            instr_bits = bitstrm.peek("bin:%d" % self.bitwidth)
+            instr_bits = cast("str", bitstrm.peek("bin:%d" % self.bitwidth))
 
         data = {c: "" for c in self.bin_format if c in string.ascii_letters}
         for c, b in zip(self.bin_format, instr_bits):
@@ -206,18 +224,19 @@ class Instruction(metaclass=abc.ABCMeta):
         self.rawbits = bitstrm.read("hex:%d" % self.bitwidth)
 
         # Hook here for extra parsing functionality (e.g., trailers)
-        if hasattr(self, "_extra_parsing"):
-            data = self._extra_parsing(data, bitstrm)  # pylint: disable=no-member
+        extra_parsing = getattr(self, "_extra_parsing", None)
+        if extra_parsing is not None:
+            data = extra_parsing(data, bitstrm)
 
         return data
 
     @property
-    def bytewidth(self):
+    def bytewidth(self) -> int:
         if self.bitwidth % self.arch.byte_width != 0:
             raise ValueError("Instruction is not a multiple of bytes wide!")
         return self.bitwidth // self.arch.byte_width
 
-    def disassemble(self):
+    def disassemble(self) -> tuple[int, str, list[str]]:
         """
         Return the disassembly of this instruction, as a string.
         Override this in subclasses.
@@ -228,7 +247,7 @@ class Instruction(metaclass=abc.ABCMeta):
 
     # These methods should be called in subclasses to do register and memory operations
 
-    def load(self, addr, ty):
+    def load(self, addr: VexValue, ty: str) -> VexValue:
         """
         Load a value from memory into a VEX temporary register.
 
@@ -239,7 +258,7 @@ class Instruction(metaclass=abc.ABCMeta):
         rdt = self.irsb_c.load(addr.rdt, ty)
         return VexValue(self.irsb_c, rdt)
 
-    def constant(self, val, ty):
+    def constant(self, val: int, ty: str) -> VexValue:
         """
         Creates a constant as a VexValue
 
@@ -247,23 +266,24 @@ class Instruction(metaclass=abc.ABCMeta):
         :param ty: The type of the resulting VexValue
         :return: a VexValue
         """
-        if isinstance(val, VexValue) and not isinstance(val, IRExpr):
+        val_obj = cast("object", val)
+        if isinstance(val_obj, VexValue) and not isinstance(val_obj, IRExpr):
             raise Exception("Constant cannot be made from VexValue or IRExpr")
         rdt = self.irsb_c.mkconst(val, ty)
         return VexValue(self.irsb_c, rdt)
 
     @staticmethod
-    def _lookup_register(arch, reg):
+    def _lookup_register(arch: Arch, reg: int | str) -> int:
         # TODO: This is a hack to make it work with archinfo where we use
         # register indicies instead of names
         if isinstance(reg, int):
             if hasattr(arch, "register_index"):
-                reg = arch.register_index[reg]
+                reg = cast("str", getattr(arch, "register_index")[reg])
             else:
                 reg = arch.register_list[reg].name
         return arch.get_register_offset(reg)
 
-    def get(self, reg, ty):
+    def get(self, reg: int | str, ty: str) -> VexValue:
         """
         Load a value from a machine register into a VEX temporary register.
         All values must be loaded out of registers before they can be used with operations, etc
@@ -279,7 +299,7 @@ class Instruction(metaclass=abc.ABCMeta):
         rdt = self.irsb_c.rdreg(offset, ty)
         return VexValue(self.irsb_c, rdt)
 
-    def put(self, val, reg):
+    def put(self, val: VexValue, reg: int | str) -> None:
         """
         Puts a value from a VEX temporary register into a machine register.
         This is how the results of operations done to registers get committed to the machine's state.
@@ -291,7 +311,7 @@ class Instruction(metaclass=abc.ABCMeta):
         offset = self._lookup_register(self.irsb_c.irsb.arch, reg)
         self.irsb_c.put(val.rdt, offset)
 
-    def put_conditional(self, cond, valiftrue, valiffalse, reg):
+    def put_conditional(self, cond: VexValue, valiftrue: VexValue, valiffalse: VexValue, reg: int | str) -> None:
         """
         Like put, except it checks a condition
         to decide what to put in the destination register.
@@ -308,7 +328,7 @@ class Instruction(metaclass=abc.ABCMeta):
         offset = self._lookup_register(self.irsb_c.irsb.arch, reg)
         self.irsb_c.put(val, offset)
 
-    def store(self, val, addr):
+    def store(self, val: VexValue, addr: VexValue) -> None:
         """
         Store a VexValue in memory at the specified loaction.
 
@@ -318,7 +338,13 @@ class Instruction(metaclass=abc.ABCMeta):
         """
         self.irsb_c.store(addr.rdt, val.rdt)
 
-    def jump(self, condition, to_addr, jumpkind=JumpKind.Boring, ip_offset=None):
+    def jump(
+        self,
+        condition: VexValue | None,
+        to_addr: VexValue | int | RdTmp,
+        jumpkind: str = JumpKind.Boring,
+        ip_offset: int | None = None,
+    ) -> None:
         """
         Jump to a specified destination, under the specified condition.
         Used for branches, jumps, calls, returns, etc.
@@ -339,7 +365,7 @@ class Instruction(metaclass=abc.ABCMeta):
             to_addr_ty = vex_int_class(self.irsb_c.irsb.arch.bits).type
             to_addr = self.constant(to_addr, to_addr_ty)  # TODO archinfo may be changing
             to_addr_rdt = to_addr.rdt
-        elif isinstance(to_addr, RdTmp):
+        elif isinstance(cast("object", to_addr), RdTmp):
             # An RdT; just get the Ty of the arch's pointer type
             to_addr_ty = vex_int_class(self.irsb_c.irsb.arch.bits).type
             to_addr_rdt = to_addr
@@ -357,15 +383,15 @@ class Instruction(metaclass=abc.ABCMeta):
             assert ip_offset is not None
 
             negated_condition_rdt = self.ite(condition, self.constant(0, condition.ty), self.constant(1, condition.ty))
-            direct_exit_target = self.constant(self.addr + (self.bitwidth // 8), to_addr_ty)
-            self.irsb_c.add_exit(negated_condition_rdt, direct_exit_target.rdt, jumpkind, ip_offset)
+            direct_exit_target = self.irsb_c.mkconst(self.addr + (self.bitwidth // 8), to_addr_ty)
+            self.irsb_c.add_exit(negated_condition_rdt, direct_exit_target, jumpkind, ip_offset)
             self.irsb_c.irsb.jumpkind = jumpkind
             self.irsb_c.irsb.next = to_addr_rdt
 
-    def ite(self, cond, t, f):
+    def ite(self, cond: VexValue, t: VexValue, f: VexValue) -> RdTmp:
         return self.irsb_c.ite(cond.rdt, t.rdt, f.rdt)
 
-    def ccall(self, ret_type, func_name, args):
+    def ccall(self, ret_type: str, func_name: str, args: Iterable[VexValue | IRExpr]) -> VexValue:
         """
         Creates a CCall operation.
         A CCall is a procedure that calculates a value at *runtime*, not at lift-time.
@@ -381,17 +407,15 @@ class Instruction(metaclass=abc.ABCMeta):
 
         # Check the args to make sure they're the right type
         list_args = list(args)
-        new_args = []
+        new_args: list[IRExpr] = []
         for arg in list_args:
             if isinstance(arg, VexValue):
                 arg = arg.rdt
             new_args.append(arg)
-        args = tuple(new_args)
-
-        cc = self.irsb_c.op_ccall(ret_type, func_name, args)
+        cc = self.irsb_c.op_ccall(ret_type, func_name, tuple(new_args))
         return VexValue(self.irsb_c, cc)
 
-    def dirty(self, ret_type, func_name, args) -> VexValue:
+    def dirty(self, ret_type: str | None, func_name: str, args: Iterable[VexValue | IRExpr]) -> VexValue:
         """
         Creates a dirty call operation.
 
@@ -408,14 +432,12 @@ class Instruction(metaclass=abc.ABCMeta):
 
         # Check the args to make sure they're the right type
         list_args = list(args)
-        new_args = []
+        new_args: list[IRExpr] = []
         for arg in list_args:
             if isinstance(arg, VexValue):
                 arg = arg.rdt
             new_args.append(arg)
-        args = tuple(new_args)
-
-        rdt = self.irsb_c.dirty(ret_type, func_name, args)
+        rdt = self.irsb_c.dirty(ret_type, func_name, tuple(new_args))
         return VexValue(self.irsb_c, rdt)
 
     def _load_le_instr(self, bitstream: bitstring.ConstBitStream, numbits: int) -> str:

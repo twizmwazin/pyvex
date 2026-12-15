@@ -841,7 +841,11 @@ def _request_polymorphic_op_type(op: str) -> OpSignature:
     return op_ty_sig
 
 
-_request_funcs: list[Callable[[str], OpSignature]] = [_request_op_type_from_cache, _request_op_type_from_libvex, _request_polymorphic_op_type]
+_request_funcs: list[Callable[[str], OpSignature]] = [
+    _request_op_type_from_cache,
+    _request_op_type_from_libvex,
+    _request_polymorphic_op_type,
+]
 
 
 def op_arg_types(op: str) -> OpSignature:

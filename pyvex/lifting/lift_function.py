@@ -8,7 +8,6 @@ from pyvex.block import IRSB
 from pyvex.const import vex_int_class
 from pyvex.errors import LiftingException, NeedStatementsNotification, PyVEXError, SkipStatementsError
 from pyvex.expr import Const
-
 from pyvex.types import Arch
 
 from .lifter import Lifter

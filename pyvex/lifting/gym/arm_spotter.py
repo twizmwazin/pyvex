@@ -1,8 +1,11 @@
+from __future__ import annotations
+
 import logging
+from collections.abc import Callable
 
 import bitstring
 
-from pyvex.lifting.util import JumpKind, Type
+from pyvex.lifting.util import JumpKind, Type, VexValue
 from pyvex.lifting.util.instr_helper import Instruction, ParseError
 from pyvex.lifting.util.lifter_helper import GymratLifter
 from pyvex.types import Arch
@@ -17,42 +20,42 @@ class ARMInstruction(Instruction):  # pylint: disable=abstract-method
     # NOTE 2: Something is goofy w/r/t archinfo and VEX; cc_op3 is used in ccalls, but there's
     # no cc_op3 in archinfo, angr itself uses cc_depn instead.  We do the same.
 
-    def match_instruction(self, data, bitstrm):
+    def match_instruction(self, data: dict[str, str], bitstrm: bitstring.ConstBitStream) -> object:
         """
         ARM Instructions are pretty dense, so let's do what we can to weed them out
         """
         if "c" not in data or data["c"] == "1111":
             raise ParseError("Invalid ARM Instruction")
 
-    def get_N(self):
+    def get_N(self) -> VexValue:
         cc_op = self.get("cc_op", Type.int_32)
         cc_dep1 = self.get("cc_dep1", Type.int_32)
         cc_dep2 = self.get("cc_dep2", Type.int_32)
         cc_depn = self.get("cc_ndep", Type.int_32)
         return self.ccall(Type.int_32, "armg_calculate_flag_n", [cc_op, cc_dep1, cc_dep2, cc_depn])
 
-    def get_C(self):
+    def get_C(self) -> VexValue:
         cc_op = self.get("cc_op", Type.int_32)
         cc_dep1 = self.get("cc_dep1", Type.int_32)
         cc_dep2 = self.get("cc_dep2", Type.int_32)
         cc_depn = self.get("cc_ndep", Type.int_32)
         return self.ccall(Type.int_32, "armg_calculate_flag_c", [cc_op, cc_dep1, cc_dep2, cc_depn])
 
-    def get_V(self):
+    def get_V(self) -> VexValue:
         cc_op = self.get("cc_op", Type.int_32)
         cc_dep1 = self.get("cc_dep1", Type.int_32)
         cc_dep2 = self.get("cc_dep2", Type.int_32)
         cc_depn = self.get("cc_ndep", Type.int_32)
         return self.ccall(Type.int_32, "armg_calculate_flag_v", [cc_op, cc_dep1, cc_dep2, cc_depn])
 
-    def get_Z(self):
+    def get_Z(self) -> VexValue:
         cc_op = self.get("cc_op", Type.int_32)
         cc_dep1 = self.get("cc_dep1", Type.int_32)
         cc_dep2 = self.get("cc_dep2", Type.int_32)
         cc_depn = self.get("cc_ndep", Type.int_32)
         return self.ccall(Type.int_32, "armg_calculate_flag_z", [cc_op.rdt, cc_dep1.rdt, cc_dep2.rdt, cc_depn.rdt])
 
-    def evaluate_condition(self):
+    def evaluate_condition(self) -> VexValue | None:
         # condition codes should be in 'c'
         cond = self.data["c"]
         if cond == "0000":
@@ -102,13 +105,13 @@ class ARMInstruction(Instruction):  # pylint: disable=abstract-method
         # THUMB mode instructions swap endianness every two bytes!
         if (self.addr & 1) == 1 and numbits > 16:
             chunk = ""
-            oldpos = bitstream.pos
+            oldpos = bitstream.bitpos
             try:
                 for _ in range(0, numbits, 16):
                     chunk += bitstring.Bits(uint=bitstream.peek("uintle:%d" % 16), length=16).bin
-                    bitstream.pos += 16
+                    bitstream.bitpos += 16
             finally:
-                bitstream.pos = oldpos
+                bitstream.bitpos = oldpos
             return chunk
         return super()._load_le_instr(bitstream, numbits)
 
@@ -123,7 +126,7 @@ class Instruction_MRC(ARMInstruction):
     # O = Offset
     # p = CP#
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO at least look at the conditionals
         # TODO Clobber the dst reg of MCR
         # TODO maybe treat coproc regs as simple storage (even though they are very much not)
@@ -140,7 +143,7 @@ class Instruction_MCR(ARMInstruction):
     # O = Offset
     # p = CP#
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO at least look at the conditionals
         # TODO Clobber the dst reg of MCR
         # TODO maybe treat coproc regs as simple storage (even though they are very much not)
@@ -153,7 +156,7 @@ class Instruction_MSR(ARMInstruction):
     #             11100011001000011111000010010001
     #             11100001011011111111000000000001
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug(
             "Ignoring MSR instruction at %#x. VEX cannot support this instruction. "
             "See pyvex/lifting/gym/arm_spotter.py",
@@ -165,7 +168,7 @@ class Instruction_MRS(ARMInstruction):
     name = "MRS"
     bin_format = "cccc00010s001111dddd000000000000"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug(
             "Ignoring MRS instruction at %#x. VEX cannot support this instruction. "
             "See pyvex/lifting/gym/arm_spotter.py",
@@ -177,13 +180,13 @@ class Instruction_STM(ARMInstruction):
     name = "STM"
     bin_format = "cccc100pu1w0bbbbrrrrrrrrrrrrrrrr"
 
-    def match_instruction(self, data, bitstrm):
+    def match_instruction(self, data: dict[str, str], bitstrm: bitstring.ConstBitStream) -> object:
         # If we don't push anything, that's not real
         if int(data["r"]) == 0:
             raise ParseError("Invalid STM instruction")
         return True
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug(
             "Ignoring STMxx ^ instruction at %#x. This mode is not implemented by VEX! "
             "See pyvex/lifting/gym/arm_spotter.py",
@@ -195,13 +198,13 @@ class Instruction_LDM(ARMInstruction):
     name = "LDM"
     bin_format = "cccc100PU1W1bbbbrrrrrrrrrrrrrrrr"
 
-    def match_instruction(self, data, bitstrm):
+    def match_instruction(self, data: dict[str, str], bitstrm: bitstring.ConstBitStream) -> object:
         # If we don't push anything, that's not real
         if int(data["r"]) == 0:
             raise ParseError("Invalid LDM instruction")
         return True
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # test if PC will be set. If so, the jumpkind of this block should be Ijk_Ret
         log.debug("Spotting an LDM instruction at %#x.  This is not fully tested.  Prepare for errors.", self.addr)
 
@@ -239,7 +242,7 @@ class Instruction_STC(ARMInstruction):
     name = "STC"
     bin_format = "cccc110PUNW0nnnnddddppppOOOOOOOO"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO At least look at the conditionals
         log.debug("Ignoring STC instruction at %#x.", self.addr)
 
@@ -248,7 +251,7 @@ class Instruction_STC_THUMB(ARMInstruction):
     name = "STC"
     bin_format = "111c110PUNW0nnnnddddppppOOOOOOOO"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO At least look at the conditionals
         log.debug("Ignoring STC instruction at %#x.", self.addr)
 
@@ -257,7 +260,7 @@ class Instruction_LDC(ARMInstruction):
     name = "LDC"
     bin_format = "cccc110PUNW1nnnnddddppppOOOOOOOO"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO At least look at the conditionals
         # TODO Clobber the dest reg of LDC
         # TODO Maybe clobber the dst reg of CDP, if we're really adventurous
@@ -268,7 +271,7 @@ class Instruction_LDC_THUMB(ARMInstruction):
     name = "LDC"
     bin_format = "111c110PUNW1nnnnddddppppOOOOOOOO"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO At least look at the conditionals
         # TODO Clobber the dest reg of LDC
         # TODO Maybe clobber the dst reg of CDP, if we're really adventurous
@@ -283,7 +286,7 @@ class Instruction_CDP(Instruction):
     # O = Offset
     # p = CP#
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO At least look at the conditionals
         # TODO Maybe clobber the dst reg of CDP, if we're really adventurous
         log.debug("Ignoring CDP instruction at %#x.", self.addr)
@@ -295,10 +298,10 @@ class Instruction_CDP(Instruction):
 
 
 class ThumbInstruction(Instruction):  # pylint: disable=abstract-method
-    def mark_instruction_start(self):
+    def mark_instruction_start(self) -> None:
         self.irsb_c.imark(self.addr - 1, self.bytewidth, 1)
 
-    def _special_reg_name(self, name, fallback=None):
+    def _special_reg_name(self, name: str, fallback: str | None = None) -> str | None:
         """
         Some MSR/MRS special registers (MSP, PSP, CPSR/XPSR, PRIMASK, ...) are
         only banked as separate registers on ArchARMCortexM. On other ARM
@@ -316,7 +319,7 @@ class ThumbInstruction(Instruction):  # pylint: disable=abstract-method
                 continue
         return None
 
-    def _get_special_reg(self, name, fallback=None):
+    def _get_special_reg(self, name: str, fallback: str | None = None) -> VexValue | None:
         """
         Read a banked special register (e.g. PRIMASK, MSP) if it exists on
         this architecture; otherwise log and return None.
@@ -333,7 +336,7 @@ class ThumbInstruction(Instruction):  # pylint: disable=abstract-method
             return None
         return self.get(reg, Type.int_32)
 
-    def _put_special_reg(self, val, name, fallback=None):
+    def _put_special_reg(self, val: VexValue, name: str, fallback: str | None = None) -> None:
         """
         Write a banked special register (e.g. PRIMASK, MSP) if it exists on
         this architecture; otherwise log and do nothing.
@@ -350,7 +353,7 @@ class ThumbInstruction(Instruction):  # pylint: disable=abstract-method
             return
         self.put(val, reg)
 
-    def _read_cpsr_field(self, extract):
+    def _read_cpsr_field(self, extract: Callable[[VexValue], VexValue]) -> VexValue | None:
         """
         Read a field out of CPSR/XPSR via `extract(xpsr) -> value`, or return
         None if this architecture has no such banked register.
@@ -360,7 +363,7 @@ class ThumbInstruction(Instruction):  # pylint: disable=abstract-method
             return None
         return extract(xpsr)
 
-    def _update_cpsr(self, update):
+    def _update_cpsr(self, update: Callable[[VexValue], VexValue]) -> None:
         """
         Read-modify-write CPSR/XPSR via `update(xpsr) -> new_xpsr`. Logs and
         does nothing if this architecture has no such banked register.
@@ -382,7 +385,7 @@ class Instruction_tCPSID(ThumbInstruction):
     name = "CPSID"
     bin_format = "101101x0011x0010"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO haha lol yeah right
         log.debug("[thumb] Ignoring CPS instruction at %#x.", self.addr)
 
@@ -392,27 +395,27 @@ IPSR_MASK = 0b00000000000000000000000111111111
 EPSR_MASK = 0b00000111000000001111110000000000
 
 
-def get_apsr(xpsr):
+def get_apsr(xpsr: VexValue) -> VexValue:
     return xpsr & ASPR_MASK
 
 
-def set_apsr(xpsr, apsr):
+def set_apsr(xpsr: VexValue, apsr: VexValue) -> VexValue:
     return (xpsr & ~ASPR_MASK) | (apsr & ASPR_MASK)
 
 
-def get_ipsr(xpsr):
+def get_ipsr(xpsr: VexValue) -> VexValue:
     return xpsr & IPSR_MASK
 
 
-def set_ipsr(xpsr, ipsr):
+def set_ipsr(xpsr: VexValue, ipsr: VexValue) -> VexValue:
     return (xpsr & ~IPSR_MASK) | (ipsr & IPSR_MASK)
 
 
-def get_epsr(xpsr):
+def get_epsr(xpsr: VexValue) -> VexValue:
     return xpsr & EPSR_MASK
 
 
-def set_epsr(xpsr, epsr):
+def set_epsr(xpsr: VexValue, epsr: VexValue) -> VexValue:
     return (xpsr & ~EPSR_MASK) | (epsr & EPSR_MASK)
 
 
@@ -420,7 +423,7 @@ class Instruction_tMSR(ThumbInstruction):
     name = "tMSR"
     bin_format = "10x0mmxxssssssss11110011100Rrrrr"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         spec_reg = int(self.data["s"], 2)
         src_reg = f"r{int(self.data['r'], 2)}"
 
@@ -602,7 +605,7 @@ class Instruction_tMRS(ThumbInstruction):
     name = "tMRS"
     bin_format = "10x0mmmmxxxxxxxx11110011111Rrrrr"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         spec_reg = int(self.data["x"], 2)
         dest_reg = f"r{int(self.data['m'], 2)}"
 
@@ -781,7 +784,7 @@ class Instruction_tDMB(ThumbInstruction):
     name = "DMB"
     bin_format = "100011110101xxxx1111001110111111"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         # TODO haha lol yeah right
         log.debug("[thumb] Ignoring DMB instruction at %#x.", self.addr)
 
@@ -791,12 +794,12 @@ class Instruction_WFI(ThumbInstruction):
     bin_format = "10111111001a0000"
     # 1011111100110000
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug("[thumb] Ignoring WFI instruction at %#x.", self.addr)
 
 
 class ARMSpotter(GymratLifter):
-    arm_instrs = [
+    arm_instrs: list[type[Instruction]] = [
         Instruction_MRC,
         Instruction_MCR,
         Instruction_MSR,
@@ -807,7 +810,7 @@ class ARMSpotter(GymratLifter):
         Instruction_LDC,
         Instruction_CDP,
     ]
-    thumb_instrs = [
+    thumb_instrs: list[type[Instruction]] = [
         Instruction_tCPSID,
         Instruction_tMSR,
         Instruction_tMRS,
@@ -821,7 +824,7 @@ class ARMSpotter(GymratLifter):
         super().__init__(arch, addr)
         self.thumb: bool = False
 
-    def _lift(self):
+    def _lift(self) -> None:
         if self.irsb.addr & 1:
             # Thumb!
             self.instrs = self.thumb_instrs
