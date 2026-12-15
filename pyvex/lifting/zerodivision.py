@@ -1,6 +1,7 @@
 import copy
 
 from pyvex import const, expr, stmt
+from pyvex.enums import IRJumpKind
 
 from .post_processor import Postprocessor
 
@@ -61,7 +62,7 @@ class ZeroDivisionPostProcessor(Postprocessor):
                         stmt.Exit(
                             expr.RdTmp.get_instance(cmp_tmp),
                             const.vex_int_class(self.irsb.arch.bits)(last_ip),
-                            "Ijk_SigFPE_IntDiv",
+                            IRJumpKind.Ijk_SigFPE_IntDiv,
                             self.irsb.offsIP,
                         ),
                     )

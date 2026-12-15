@@ -2,21 +2,21 @@ import copy
 import re
 
 from pyvex.const import U1, get_type_size, ty_to_const_class, vex_int_class
-from pyvex.enums import IRCallee
+from pyvex.enums import IRCallee, IRJumpKind
 from pyvex.expr import ITE, Binop, CCall, Const, Get, Load, RdTmp, Unop
 from pyvex.stmt import Dirty, Exit, IMark, NoOp, Put, Store, WrTmp
 
 
 class JumpKind:
-    Boring = "Ijk_Boring"
-    Call = "Ijk_Call"
-    Ret = "Ijk_Ret"
-    Segfault = "Ijk_SigSEGV"
-    Exit = "Ijk_Exit"
-    Syscall = "Ijk_Sys_syscall"
-    Sysenter = "Ijk_Sys_sysenter"
-    Invalid = "Ijk_INVALID"
-    NoDecode = "Ijk_NoDecode"
+    Boring = IRJumpKind.Ijk_Boring
+    Call = IRJumpKind.Ijk_Call
+    Ret = IRJumpKind.Ijk_Ret
+    Segfault = IRJumpKind.Ijk_SigSEGV
+    Exit = "Ijk_Exit"  # not a libVEX jumpkind; angr defines it
+    Syscall = IRJumpKind.Ijk_Sys_syscall
+    Sysenter = IRJumpKind.Ijk_Sys_sysenter
+    Invalid = IRJumpKind.Ijk_INVALID
+    NoDecode = IRJumpKind.Ijk_NoDecode
 
 
 class TypeMeta(type):

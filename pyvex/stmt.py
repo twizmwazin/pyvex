@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from . import expr
 from .const import IRConst
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IRJumpKind, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .expr import Const, Get, IRExpr
 from .native import pvc
@@ -527,11 +527,11 @@ class Exit(IRStmt):
 
     tag = "Ist_Exit"
 
-    def __init__(self, guard: IRExpr, dst: IRConst, jk: str, offsIP: int):
+    def __init__(self, guard: IRExpr, dst: IRConst, jk: IRJumpKind | str, offsIP: int):
         self.guard = guard
         self.dst = dst
         self.offsIP = offsIP
-        self.jk = jk
+        self.jk = IRJumpKind.coerce(jk)
 
     @property
     def jumpkind(self):
@@ -555,7 +555,7 @@ class Exit(IRStmt):
         return Exit(
             IRExpr._from_c(c_stmt.Ist.Exit.guard),
             IRConst._from_c(c_stmt.Ist.Exit.dst),
-            get_enum_from_int(c_stmt.Ist.Exit.jk, "IRJumpKind"),
+            get_enum_from_int(c_stmt.Ist.Exit.jk, IRJumpKind),
             c_stmt.Ist.Exit.offsIP,
         )
 
