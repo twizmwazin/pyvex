@@ -1,5 +1,5 @@
 from ._register_info import REGISTER_OFFSETS
-from .enums import default_vex_archinfo, vex_endness_from_string
+from .enums import VexArch, default_vex_archinfo, vex_endness_from_string
 from .native import pvc
 from .types import Register
 
@@ -18,17 +18,17 @@ class PyvexArch:
         self.register_list: list[Register] = []
         self.registers: dict[str, tuple[int, int]] = {}
         self.vex_arch = {
-            "X86": "VexArchX86",
-            "AMD64": "VexArchAMD64",
-            "ARM": "VexArchARM",
-            "ARM64": "VexArchARM64",
-            "PPC32": "VexArchPPC32",
-            "PPC64": "VexArchPPC64",
-            "S390X": "VexArchS390X",
-            "MIPS32": "VexArchMIPS32",
-            "MIPS64": "VexArchMIPS64",
-            "MIPSN32": "VexArchMIPS64",
-            "RISCV64": "VexArchRISCV64",
+            "X86": VexArch.VexArchX86,
+            "AMD64": VexArch.VexArchAMD64,
+            "ARM": VexArch.VexArchARM,
+            "ARM64": VexArch.VexArchARM64,
+            "PPC32": VexArch.VexArchPPC32,
+            "PPC64": VexArch.VexArchPPC64,
+            "S390X": VexArch.VexArchS390X,
+            "MIPS32": VexArch.VexArchMIPS32,
+            "MIPS64": VexArch.VexArchMIPS64,
+            "MIPSN32": VexArch.VexArchMIPS64,
+            "RISCV64": VexArch.VexArchRISCV64,
         }[name]
         self.ip_offset = pvc.guest_offsets[
             (

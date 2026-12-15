@@ -1,4 +1,7 @@
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from .enums import VexArch
 
 
 class Register(Protocol):
@@ -34,5 +37,5 @@ class LibvexArch(Protocol):
     The description for an architecture that is usable with libvex
     """
 
-    vex_arch: str
+    vex_arch: "VexArch | str"
     vex_archinfo: dict[str, Any]
