@@ -1,21 +1,29 @@
 # pylint:disable=missing-class-docstring,raise-missing-from,not-callable
+from __future__ import annotations
+
 import re
 from abc import ABC
+from typing import ClassVar
 
 from .enums import VEXObject, get_enum_from_int
 from .errors import PyVEXError
+from .native import pvc
 
 
 # IRConst hierarchy
 class IRConst(VEXObject, ABC):
     __slots__ = ["_value"]
 
-    type: str
-    size: int
-    tag: str
+    type: ClassVar[str]
+    size: ClassVar[int]
+    tag: ClassVar[str]
+    op_format: ClassVar[str]
     _value: int
 
-    def pp(self):
+    def __init__(self, value: int):
+        self._value = value
+
+    def pp(self) -> None:
         print(str(self))
 
     @property
@@ -23,10 +31,7 @@ class IRConst(VEXObject, ABC):
         return self._value
 
     @staticmethod
-    def _from_c(c_const):
-        if c_const is None:
-            return None
-
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         tag = get_enum_from_int(c_const.tag, "IRConstTag")
 
         try:
@@ -36,12 +41,12 @@ class IRConst(VEXObject, ABC):
 
     _translate = _from_c
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, type(self)):
             return False
         return self._value == other._value
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash((type(self), self._value))
 
 
@@ -53,14 +58,14 @@ class U1(IRConst):
     tag = "Ico_U1"
     op_format = "1"
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%d" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         return U1(c_const.Ico.U1)
 
 
@@ -72,14 +77,14 @@ class U8(IRConst):
     tag = "Ico_U8"
     op_format = "8"
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "0x%02x" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         return _U8_POOL[c_const.Ico.U8]
 
 
@@ -94,14 +99,14 @@ class U16(IRConst):
     tag = "Ico_U16"
     op_format = "16"
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "0x%04x" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         val = c_const.Ico.U16
         if val < 1024:
             return _U16_POOL[val]
@@ -124,11 +129,11 @@ class U32(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "0x%08x" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         val = c_const.Ico.U32
         if val < 1024:
             return _U32_POOL[val]
@@ -148,14 +153,14 @@ class U64(IRConst):
     tag = "Ico_U64"
     op_format = "64"
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "0x%016x" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         val = c_const.Ico.U64
         if val < 1024:
             return _U64_POOL[val]
@@ -167,10 +172,10 @@ class U64(IRConst):
 _U64_POOL = [U64(i) for i in range(1024)] + [U64(i) for i in range(0xFFFFFFFFFFFFFC00, 0xFFFFFFFFFFFFFFFF + 1)]
 
 # Integer Type Imagination
-class_cache = {1: U1, 8: U8, 16: U16, 32: U32, 64: U64}
+class_cache: dict[int, type[IRConst]] = {1: U1, 8: U8, 16: U16, 32: U32, 64: U64}
 
 
-def vex_int_class(size):
+def vex_int_class(size: int) -> type[IRConst]:
     try:
         return class_cache[size]
     except KeyError:
@@ -180,11 +185,10 @@ def vex_int_class(size):
             tag = "Ico_U%d" % size
             op_format = str(size)
 
-            def __init__(self, value):
-                IRConst.__init__(self)
-                self._value = value
+            def __init__(self, value: int):
+                IRConst.__init__(self, value)
 
-            def __str__(self):
+            def __str__(self) -> str:
                 return f"(0x{self.value:x} :: {self.type})"
 
         VexInt.__name__ = "U%d" % size
@@ -193,7 +197,25 @@ def vex_int_class(size):
         return VexInt
 
 
-class F32(IRConst):
+class _FloatConst(IRConst):
+    """
+    A constant holding a float. ``IRConst.value`` is declared as an int, which is what nearly every constant holds;
+    these are the exception.
+    """
+
+    __slots__: list[str] = []
+
+    _value: float
+
+    def __init__(self, value: float):  # pylint: disable=super-init-not-called
+        self._value = value  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    @property
+    def value(self) -> float:  # pyright: ignore[reportIncompatibleMethodOverride]
+        return self._value
+
+
+class F32(_FloatConst):
     __slots__: list[str] = []
 
     type = "Ity_F32"
@@ -201,18 +223,18 @@ class F32(IRConst):
     op_format = "F32"
     size = 32
 
-    def __init__(self, value):
+    def __init__(self, value: float):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%f" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         return F32(c_const.Ico.F32)
 
 
-class F32i(IRConst):
+class F32i(_FloatConst):
     __slots__: list[str] = []
 
     type = "Ity_F32"
@@ -220,18 +242,18 @@ class F32i(IRConst):
     op_format = "F32"
     size = 32
 
-    def __init__(self, value):
+    def __init__(self, value: float):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%f" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         return F32i(c_const.Ico.F32)
 
 
-class F64(IRConst):
+class F64(_FloatConst):
     __slots__: list[str] = []
 
     type = "Ity_F64"
@@ -239,18 +261,18 @@ class F64(IRConst):
     op_format = "F64"
     size = 64
 
-    def __init__(self, value):
+    def __init__(self, value: float):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%f" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         return F64(c_const.Ico.F64)
 
 
-class F64i(IRConst):
+class F64i(_FloatConst):
     __slots__: list[str] = []
 
     type = "Ity_F64"
@@ -258,14 +280,14 @@ class F64i(IRConst):
     op_format = "F64"
     size = 64
 
-    def __init__(self, value):
+    def __init__(self, value: float):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%f" % self.value
 
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         return F64i(c_const.Ico.F64)
 
 
@@ -277,16 +299,16 @@ class V128(IRConst):
     op_format = "V128"
     size = 128
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%x" % self.value
 
     # vex doesn't store a full 128 bit constant, instead it stores 1 bit per 8 bits of data
     # and duplicates each bit 8 times
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         base_const = c_const.Ico.V128
         real_const = 0
         for i in range(16):
@@ -303,15 +325,15 @@ class V256(IRConst):
     op_format = "V256"
     size = 256
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%x" % self.value
 
     # see above
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         base_const = c_const.Ico.V256
         real_const = 0
         for i in range(32):
@@ -328,15 +350,15 @@ class V512(IRConst):
     op_format = "V512"
     size = 512
 
-    def __init__(self, value):
+    def __init__(self, value: int):
         self._value = value
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%x" % self.value
 
     # see above
     @staticmethod
-    def _from_c(c_const):
+    def _from_c(c_const: pvc.IRConst) -> IRConst:
         base_const = c_const.Ico.V512
         real_const = 0
         for i in range(64):
@@ -345,7 +367,7 @@ class V512(IRConst):
         return V512(real_const)
 
 
-predefined_types = [U1, U8, U16, U32, U64, F32, F32i, F64, F64i, V128, V256, V512]
+predefined_types: list[type[IRConst]] = [U1, U8, U16, U32, U64, F32, F32i, F64, F64i, V128, V256, V512]
 predefined_types_map = {c.type: c for c in predefined_types}
 predefined_classes_map = {c.tag: c for c in predefined_types}
 
@@ -355,17 +377,17 @@ int_tag_re = re.compile(r"Ico_U\d+")
 tag_size_re = re.compile(r"Ico_[UFV](?P<size>\d+)i?")
 
 
-def is_int_ty(ty):
+def is_int_ty(ty: str) -> bool:
     m = int_ty_re.match(ty)
     return m is not None
 
 
-def is_int_tag(tag):
+def is_int_tag(tag: str) -> bool:
     m = int_tag_re.match(tag)
     return m is not None
 
 
-def get_tag_size(tag):
+def get_tag_size(tag: str) -> int:
     m = tag_size_re.match(tag)
     if m is None:
         raise ValueError("Tag %s does not have size" % tag)
@@ -376,7 +398,7 @@ type_str_re = re.compile(r"Ity_[IFDV](?P<size>\d+)")
 type_tag_str_re = re.compile(r"[IFDV]?(?P<size>\d+)[SU]?")
 
 
-def get_type_size(ty):
+def get_type_size(ty: str) -> int:
     """
     Returns the size, in BITS, of a VEX type specifier
     e.g., Ity_I16 -> 16
@@ -390,7 +412,7 @@ def get_type_size(ty):
     return int(m.group("size"))
 
 
-def get_type_spec_size(ty):
+def get_type_spec_size(ty: str) -> int:
     """
     Get the width of a "type specifier"
     like I16U
@@ -406,7 +428,7 @@ def get_type_spec_size(ty):
     return int(m.group("size"))
 
 
-def ty_to_const_class(ty):
+def ty_to_const_class(ty: str) -> type[IRConst]:
     try:
         return predefined_types_map[ty]
     except KeyError:
@@ -417,7 +439,7 @@ def ty_to_const_class(ty):
             raise ValueError("Type %s does not exist" % ty)
 
 
-def tag_to_const_class(tag):
+def tag_to_const_class(tag: str) -> type[IRConst]:
     try:
         return predefined_classes_map[tag]
     except KeyError:

@@ -48,11 +48,11 @@ class LibVEXLifter(Lifter):
     REQUIRE_DATA_C = True
 
     @staticmethod
-    def get_vex_log():
+    def get_vex_log() -> str | None:
         log_bytes = pvc.get_log()
         return log_bytes.decode() if log_bytes is not None else None
 
-    def _lift(self):
+    def _lift(self) -> None:
         if TYPE_CHECKING:
             assert isinstance(self.irsb.arch, LibvexArch)
         vex_archinfo = self.vex_archinfo if self.vex_archinfo is not None else self.irsb.arch.vex_archinfo
@@ -94,8 +94,8 @@ class LibVEXLifter(Lifter):
                 max_inst,
                 max_bytes,
                 self.opt_level,
-                self.traceflags,
-                self.allow_arch_optimizations,
+                self.traceflags if self.traceflags is not None else 0,
+                self.allow_arch_optimizations if self.allow_arch_optimizations is not None else True,
                 strict_block_end,
                 1 if self.collect_data_refs else 0,
                 1 if self.load_from_ro_regions else 0,

@@ -1,5 +1,5 @@
 include LICENSE
 include README.md
 include gen_native_tables.py
-recursive-include pyvex_c *.c *.cpp *.h *.def Makefile Makefile-msvc LICENSE
+recursive-include pyvex_c *.c *.cpp *.h *.def *.pat Makefile Makefile-msvc LICENSE
 recursive-include vex *

@@ -59,6 +59,9 @@ size_t vec_len(IRExpr **vec) {
 
 #define VIEW(name, type, ...) { using S = type; nb::class_<S>(m, name) __VA_ARGS__; }
 #define F(f) .def_prop_ro(#f, [](S &s) { return field(s.f); }, REF)
+// A pointer field that may be NULL, which the stub has to say.
+#define NULLABLE(f, type) \
+    .def_prop_ro(#f, [](S &s) { return field(s.f); }, REF, nb::sig("def " #f "(self, /) -> " type " | None"))
 #define LIST(f, n) .def_prop_ro(#f, [](S &s) { return list_of(s.f, n); })
 
 void bind_views(nb::module_ &m) {
@@ -106,11 +109,11 @@ void bind_views(nb::module_ &m) {
     VIEW("IRStmt_Ist_LoadG", decltype(Ist::LoadG), F(details))
     VIEW("IRLoadG", IRLoadG, F(end) F(cvt) F(dst) F(addr) F(alt) F(guard))
     VIEW("IRStmt_Ist_CAS", decltype(Ist::CAS), F(details))
-    VIEW("IRCAS", IRCAS, F(oldHi) F(oldLo) F(end) F(addr) F(expdHi) F(expdLo) F(dataHi) F(dataLo))
-    VIEW("IRStmt_Ist_LLSC", decltype(Ist::LLSC), F(end) F(result) F(addr) F(storedata))
+    VIEW("IRCAS", IRCAS, F(oldHi) F(oldLo) F(end) F(addr) NULLABLE(expdHi, "IRExpr") F(expdLo) NULLABLE(dataHi, "IRExpr") F(dataLo))
+    VIEW("IRStmt_Ist_LLSC", decltype(Ist::LLSC), F(end) F(result) F(addr) NULLABLE(storedata, "IRExpr"))
     VIEW("IRStmt_Ist_Dirty", decltype(Ist::Dirty), F(details))
     VIEW("IRDirty", IRDirty,
-         F(cee) F(guard) LIST(args, vec_len(s.args)) F(tmp) F(mFx) F(mAddr) F(mSize) F(nFxState))
+         F(cee) F(guard) LIST(args, vec_len(s.args)) F(tmp) F(mFx) NULLABLE(mAddr, "IRExpr") F(mSize) F(nFxState))
     VIEW("IRStmt_Ist_MBE", decltype(Ist::MBE), F(event))
     VIEW("IRStmt_Ist_Exit", decltype(Ist::Exit), F(guard) F(dst) F(jk) F(offsIP))
 

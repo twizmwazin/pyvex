@@ -1,27 +1,30 @@
 import struct
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-try:
-    import _md5 as md5lib
-except ImportError:
+if TYPE_CHECKING:
     import hashlib as md5lib
+else:
+    try:
+        import _md5 as md5lib
+    except ImportError:
+        import hashlib as md5lib
 
 
 md5_unpacker = struct.Struct("4I")
 
 
-def stable_hash(t: tuple) -> int:
+def stable_hash(t: tuple[Any, ...]) -> int:
     cnt = _dump_tuple(t)
     hd = md5lib.md5(cnt).digest()
     return md5_unpacker.unpack(hd)[0]  # 32 bits
 
 
-def _dump_tuple(t: tuple) -> bytes:
+def _dump_tuple(t: tuple[Any, ...]) -> bytes:
     cnt = b""
     for item in t:
         if item is not None:
-            type_ = type(item)
+            type_: type[Any] = type(item)
             if type_ in _DUMP_BY_TYPE:
                 cnt += _DUMP_BY_TYPE[type_](item)
             else:

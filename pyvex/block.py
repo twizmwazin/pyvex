@@ -1,14 +1,17 @@
+from __future__ import annotations
+
 import copy
 import logging
-from typing import Optional
-
+from collections.abc import Buffer, Iterator, Sequence
+from typing import cast
 from . import expr, stmt
-from .const import U1, get_type_size
+from .const import U1, IRConst, get_type_size
 from .const_val import ConstVal
 from .data_ref import DataRef
 from .enums import VEXObject
 from .errors import SkipStatementsError
 from .expr import Const, RdTmp
+from .native import pvc
 from .stmt import (
     CAS,
     LLSC,
@@ -74,20 +77,20 @@ class IRSB(VEXObject):
 
     def __init__(
         self,
-        data,
-        mem_addr,
+        data: Buffer | None,
+        mem_addr: int,
         arch: Arch,
-        max_inst=None,
-        max_bytes=None,
-        bytes_offset=0,
-        traceflags=0,
-        opt_level=1,
-        num_inst=None,
-        num_bytes=None,
-        strict_block_end=False,
-        skip_stmts=False,
-        collect_data_refs=False,
-        cross_insn_opt=True,
+        max_inst: int | None = None,
+        max_bytes: int | None = None,
+        bytes_offset: int = 0,
+        traceflags: int = 0,
+        opt_level: int = 1,
+        num_inst: int | None = None,
+        num_bytes: int | None = None,
+        strict_block_end: bool = False,
+        skip_stmts: bool = False,
+        collect_data_refs: bool = False,
+        cross_insn_opt: bool = True,
     ):
         """
         :param data:                The bytes to lift.
@@ -129,18 +132,18 @@ class IRSB(VEXObject):
 
         self.statements: list[IRStmt] = []
         self.next: IRExpr = Const(U1(0))
-        self._tyenv: Optional["IRTypeEnv"] = None
+        self._tyenv: IRTypeEnv | None = None
         self.jumpkind: str = "UNSET"
         self._direct_next: bool | None = None
         self._size: int | None = None
         self._instructions: int | None = None
-        self._exit_statements: tuple[tuple[int, int, IRStmt], ...] | None = None
+        self._exit_statements: tuple[tuple[int, int, Exit], ...] | None = None
         self.is_noop_block: bool = False
         self.uses_x87_stack: bool = False
-        self.default_exit_target = None
-        self.data_refs = ()
-        self.const_vals = ()
-        self._instruction_addresses: tuple[int, ...] = ()
+        self.default_exit_target: int | None = None
+        self.data_refs: Sequence[DataRef] | None = ()
+        self.const_vals: Sequence[ConstVal] | None = ()
+        self._instruction_addresses: tuple[int, ...] | None = ()
 
         if data is not None:
             # This is the slower path (because we need to call _from_py() to copy the content in the returned IRSB to
@@ -165,27 +168,45 @@ class IRSB(VEXObject):
             self._from_py(irsb)
 
     @staticmethod
-    def empty_block(arch, addr, statements=None, nxt=None, tyenv=None, jumpkind=None, direct_next=None, size=None):
+    def empty_block(
+        arch: Arch,
+        addr: int,
+        statements: list[IRStmt] | None = None,
+        nxt: IRExpr | None = None,
+        tyenv: IRTypeEnv | None = None,
+        jumpkind: str | None = None,
+        direct_next: bool | None = None,
+        size: int | None = None,
+    ) -> IRSB:
         block = IRSB(None, addr, arch)
         block._set_attributes(statements, nxt, tyenv, jumpkind, direct_next, size=size)
         return block
 
     @property
-    def tyenv(self) -> "IRTypeEnv":
+    def tyenv(self) -> IRTypeEnv:
         if self._tyenv is None:
             self._tyenv = IRTypeEnv(self.arch)
         return self._tyenv
 
     @tyenv.setter
-    def tyenv(self, v):
+    def tyenv(self, v: IRTypeEnv | None) -> None:
         self._tyenv = v
 
     @property
-    def has_statements(self) -> bool:
-        return self.statements is not None and bool(self.statements)
+    def _statements_or_none(self) -> list[IRStmt] | None:
+        """
+        The statements, or None in a block that was lifted without them (``skip_stmts``).
+
+        The declared type of ``statements`` leaves the None out, for the sake of all the code that never skips them.
+        """
+        return self.statements
 
     @property
-    def exit_statements(self) -> tuple[tuple[int, int, IRStmt], ...]:
+    def has_statements(self) -> bool:
+        return bool(self._statements_or_none)
+
+    @property
+    def exit_statements(self) -> tuple[tuple[int, int, Exit], ...]:
         if self._exit_statements is not None:
             return self._exit_statements
 
@@ -193,7 +214,7 @@ class IRSB(VEXObject):
         if not self.has_statements:
             return ()
 
-        exit_statements = []
+        exit_statements: list[tuple[int, int, Exit]] = []
 
         ins_addr = None
         for idx, stmt_ in enumerate(self.statements):
@@ -206,10 +227,10 @@ class IRSB(VEXObject):
         self._exit_statements = tuple(exit_statements)
         return self._exit_statements
 
-    def copy(self) -> "IRSB":
+    def copy(self) -> IRSB:
         return copy.deepcopy(self)
 
-    def extend(self, extendwith) -> None:
+    def extend(self, extendwith: IRSB) -> None:
         """
         Appends an irsb to the current irsb. The irsb that is appended is invalidated. The appended irsb's jumpkind and
         default exit are used.
@@ -220,14 +241,14 @@ class IRSB(VEXObject):
             self._from_py(extendwith)
             return
 
-        conversion_dict = {}
+        conversion_dict: dict[int, int] = {}
         invalid_vals = (0xFFFFFFFF, -1)
 
         new_size = self.size + extendwith.size
         new_instructions = self.instructions + extendwith.instructions
         new_direct_next = extendwith.direct_next
 
-        def convert_tmp(tmp):
+        def convert_tmp(tmp: int) -> int:
             """
             Converts a tmp from the appended-block into one in the appended-to-block. Creates a new tmp if it does not
             already exist. Prevents collisions in tmp numbers between the two blocks.
@@ -238,7 +259,7 @@ class IRSB(VEXObject):
                 conversion_dict[tmp] = self.tyenv.add(tmp_type)
             return conversion_dict[tmp]
 
-        def convert_expr(expr_):
+        def convert_expr(expr_: IRExpr) -> IRExpr:
             """
             Converts a VEX expression to use tmps in the appended-block instead of the appended-to-block. Used to
             prevent collisions in tmp numbers between the two blocks.
@@ -250,25 +271,24 @@ class IRSB(VEXObject):
             return expr_
 
         for stmt_ in extendwith.statements:
-            stmttype = type(stmt_)
-            if stmttype is WrTmp:
+            if type(stmt_) is WrTmp:
                 stmt_.tmp = convert_tmp(stmt_.tmp)
-            elif stmttype is LoadG:
+            elif type(stmt_) is LoadG:
                 stmt_.dst = convert_tmp(stmt_.dst)
-            elif stmttype is LLSC:
+            elif type(stmt_) is LLSC:
                 stmt_.result = convert_tmp(stmt_.result)
-            elif stmttype is Dirty:
+            elif type(stmt_) is Dirty:
                 if stmt_.tmp not in invalid_vals:
                     stmt_.tmp = convert_tmp(stmt_.tmp)
                 for e in stmt_.args:
                     convert_expr(e)
-            elif stmttype is CAS:
+            elif type(stmt_) is CAS:
                 if stmt_.oldLo not in invalid_vals:
                     stmt_.oldLo = convert_tmp(stmt_.oldLo)
                 if stmt_.oldHi not in invalid_vals:
                     stmt_.oldHi = convert_tmp(stmt_.oldHi)
             # Convert all expressions
-            to_replace = {}
+            to_replace: dict[IRExpr, IRExpr] = {}
             for expr_ in stmt_.expressions:
                 replacement = convert_expr(expr_)
                 if replacement is not expr_:
@@ -295,13 +315,13 @@ class IRSB(VEXObject):
         """
         print(self._pp_str())
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"IRSB <0x{self.size:x} bytes, {self.instructions} ins., {str(self.arch)}> at 0x{self.addr:x}"
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self._pp_str()
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         return (
             isinstance(other, IRSB)
             and self.addr == other.addr
@@ -311,24 +331,29 @@ class IRSB(VEXObject):
             and self.jumpkind == other.jumpkind
         )
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return hash((IRSB, self.addr, self.arch.name, tuple(self.statements), self.next, self.jumpkind))
 
     def typecheck(self) -> bool:
         try:
+            # This checks what the block holds, whatever the declared types say
+            nxt: object = self.next
+            jumpkind: object = self.jumpkind
+            statements = cast("list[object]", self.statements)
+
             # existence assertions
-            assert self.next is not None, "Missing next expression"
-            assert self.jumpkind is not None, "Missing jumpkind"
+            assert nxt is not None, "Missing next expression"
+            assert jumpkind is not None, "Missing jumpkind"
 
             # Type assertions
-            assert isinstance(self.next, expr.IRExpr), "Next expression is not an expression"
-            assert type(self.jumpkind is str), "Jumpkind is not a string"
-            assert self.jumpkind.startswith("Ijk_"), "Jumpkind is not a jumpkind enum"
+            assert isinstance(nxt, expr.IRExpr), "Next expression is not an expression"
+            assert isinstance(jumpkind, str), "Jumpkind is not a string"
+            assert jumpkind.startswith("Ijk_"), "Jumpkind is not a jumpkind enum"
             assert self.tyenv.typecheck(), "Type environment contains invalid types"
 
             # statement assertions
-            last_imark = None
-            for i, st in enumerate(self.statements):
+            last_imark: tuple[int, int] | None = None
+            for i, st in enumerate(statements):
                 assert isinstance(st, stmt.IRStmt), "Statement %d is not an IRStmt" % i
                 try:
                     assert st.typecheck(self.tyenv), "Statement %d failed to typecheck" % i
@@ -356,13 +381,15 @@ class IRSB(VEXObject):
     #
 
     @staticmethod
-    def from_c(c_irsb, mem_addr, arch) -> "IRSB":
+    def from_c(c_irsb: pvc.VEXLiftResult, mem_addr: int, arch: Arch) -> IRSB:
         irsb = IRSB(None, mem_addr, arch)
         irsb._from_c(c_irsb)
         return irsb
 
     @staticmethod
-    def from_py(tyenv, stmts, next_expr, jumpkind, mem_addr, arch) -> "IRSB":
+    def from_py(
+        tyenv: IRTypeEnv, stmts: list[IRStmt], next_expr: IRExpr, jumpkind: str, mem_addr: int, arch: Arch
+    ) -> IRSB:
         irsb = IRSB(None, mem_addr, arch)
 
         irsb.tyenv = tyenv
@@ -379,22 +406,23 @@ class IRSB(VEXObject):
 
     @property
     def stmts_used(self) -> int:
-        if self.statements is None:
+        statements = self._statements_or_none
+        if statements is None:
             return 0
-        return len(self.statements)
+        return len(statements)
 
     @property
     def offsIP(self) -> int:
         return self.arch.ip_offset
 
     @property
-    def direct_next(self):
+    def direct_next(self) -> bool:
         if self._direct_next is None:
             self._direct_next = self._is_defaultexit_direct_jump()
         return self._direct_next
 
     @property
-    def expressions(self):
+    def expressions(self) -> Iterator[IRExpr]:
         """
         Return an iterator of all expressions contained in the IRSB.
         """
@@ -403,15 +431,16 @@ class IRSB(VEXObject):
         yield self.next
 
     @property
-    def instructions(self):
+    def instructions(self) -> int:
         """
         The number of instructions in this block
         """
         if self._instructions is None:
-            if self.statements is None:
+            statements = self._statements_or_none
+            if statements is None:
                 self._instructions = 0
             else:
-                self._instructions = len([s for s in self.statements if type(s) is stmt.IMark])
+                self._instructions = len([s for s in statements if type(s) is stmt.IMark])
         return self._instructions
 
     @property
@@ -420,16 +449,15 @@ class IRSB(VEXObject):
         Addresses of instructions in this block.
         """
         if self._instruction_addresses is None:
-            if self.statements is None:
+            statements = self._statements_or_none
+            if statements is None:
                 self._instruction_addresses = ()
             else:
-                self._instruction_addresses = tuple(
-                    (s.addr + s.delta) for s in self.statements if type(s) is stmt.IMark
-                )
+                self._instruction_addresses = tuple((s.addr + s.delta) for s in statements if type(s) is stmt.IMark)
         return self._instruction_addresses
 
     @property
-    def size(self):
+    def size(self) -> int:
         """
         The size of this block, in bytes
         """
@@ -438,37 +466,42 @@ class IRSB(VEXObject):
         return self._size
 
     @property
-    def operations(self):
+    def operations(self) -> list[str]:
         """
         A list of all operations done by the IRSB, as libVEX enum names
         """
-        ops = []
+        ops: list[str] = []
         for e in self.expressions:
             if hasattr(e, "op"):
-                ops.append(e.op)
+                ops.append(getattr(e, "op"))
         return ops
 
     @property
-    def all_constants(self):
+    def all_constants(self) -> list[IRConst]:
         """
         Returns all constants in the block (including incrementing of the program counter) as
         :class:`pyvex.const.IRConst`.
         """
-        return sum((e.constants for e in self.expressions), [])
+        return [c for e in self.expressions for c in e.constants]
 
     @property
-    def constants(self):
+    def constants(self) -> list[IRConst]:
         """
         The constants (excluding updates of the program counter) in the IRSB as :class:`pyvex.const.IRConst`.
         """
-        return sum((s.constants for s in self.statements if not (type(s) is stmt.Put and s.offset == self.offsIP)), [])
+        return [
+            c
+            for s in self.statements
+            if not (type(s) is stmt.Put and s.offset == self.offsIP)
+            for c in s.constants
+        ]
 
     @property
-    def constant_jump_targets(self):
+    def constant_jump_targets(self) -> set[int]:
         """
         A set of the static jump targets of the basic block.
         """
-        exits = set()
+        exits: set[int] = set()
 
         if self.exit_statements:
             for _, _, stmt_ in self.exit_statements:
@@ -481,11 +514,11 @@ class IRSB(VEXObject):
         return exits
 
     @property
-    def constant_jump_targets_and_jumpkinds(self):
+    def constant_jump_targets_and_jumpkinds(self) -> dict[int, str]:
         """
         A dict of the static jump targets of the basic block to their jumpkind.
         """
-        exits = {}
+        exits: dict[int, str] = {}
 
         if self.exit_statements:
             for _, _, stmt_ in self.exit_statements:
@@ -505,13 +538,14 @@ class IRSB(VEXObject):
         """
         Return the pretty-printed IRSB.
         """
-        sa = []
+        sa: list[str] = []
         sa.append("IRSB {")
-        if self.statements is not None:
+        statements = self._statements_or_none
+        if statements is not None:
             sa.append("   %s" % self.tyenv)
         sa.append("")
-        if self.statements is not None:
-            for i, s in enumerate(self.statements):
+        if statements is not None:
+            for i, s in enumerate(statements):
                 if isinstance(s, stmt.Put):
                     stmt_str = s.pp_str(
                         reg_name=self.arch.translate_register_name(s.offset, s.data.result_size(self.tyenv) // 8)
@@ -531,7 +565,7 @@ class IRSB(VEXObject):
         sa.append("}")
         return "\n".join(sa)
 
-    def _is_defaultexit_direct_jump(self):
+    def _is_defaultexit_direct_jump(self) -> bool:
         """
         Checks if the default of this IRSB a direct jump or not.
         """
@@ -545,13 +579,13 @@ class IRSB(VEXObject):
     # internal "constructors" to fill this block out with data from various sources
     #
 
-    def _from_c(self, lift_r, skip_stmts=False):
+    def _from_c(self, lift_r: pvc.VEXLiftResult, skip_stmts: bool = False) -> None:
         c_irsb = lift_r.irsb
         if not skip_stmts:
             self.statements = [stmt.IRStmt._from_c(c_stmt) for c_stmt in c_irsb.stmts]
             self.tyenv = IRTypeEnv._from_c(self.arch, c_irsb.tyenv)
         else:
-            self.statements = None
+            self.statements = cast("list[IRStmt]", None)  # see _statements_or_none
             self.tyenv = None
 
         self.next = expr.IRExpr._from_c(c_irsb.next)
@@ -563,13 +597,14 @@ class IRSB(VEXObject):
         self._instruction_addresses = tuple(lift_r.inst_addrs)
 
         # Conditional exits
-        exit_statements = []
+        exit_statements: list[tuple[int, int, Exit]] = []
         if skip_stmts:
             if lift_r.exit_count > self.MAX_EXITS:
                 # There are more exits than the default size of the exits array. We will need all statements
                 raise SkipStatementsError("exit_count exceeded MAX_EXITS (%d)" % self.MAX_EXITS)
             for ex in lift_r.exits:
                 exit_stmt = stmt.IRStmt._from_c(ex.stmt)
+                assert isinstance(exit_stmt, Exit)
                 exit_statements.append((ex.ins_addr, ex.stmt_idx, exit_stmt))
 
             self._exit_statements = tuple(exit_statements)
@@ -597,22 +632,23 @@ class IRSB(VEXObject):
 
     def _set_attributes(
         self,
-        statements=None,
-        nxt=None,
-        tyenv=None,
-        jumpkind=None,
-        direct_next=None,
-        size=None,
-        instructions=None,
-        instruction_addresses=None,
-        exit_statements=None,
-        default_exit_target=None,
-    ):
+        statements: list[IRStmt] | None = None,
+        nxt: IRExpr | None = None,
+        tyenv: IRTypeEnv | None = None,
+        jumpkind: str | None = None,
+        direct_next: bool | None = None,
+        size: int | None = None,
+        instructions: int | None = None,
+        instruction_addresses: tuple[int, ...] | None = None,
+        exit_statements: tuple[tuple[int, int, Exit], ...] | None = None,
+        default_exit_target: int | None = None,
+    ) -> None:
         self.statements = statements if statements is not None else []
-        self.next = nxt
+        # A block that is still being built has neither of these, which their declared types leave out
+        self.next = cast("IRExpr", nxt)
         if tyenv is not None:
             self.tyenv = tyenv
-        self.jumpkind = jumpkind
+        self.jumpkind = cast("str", jumpkind)
         self._direct_next = direct_next
         self._size = size
         self._instructions = instructions
@@ -620,7 +656,7 @@ class IRSB(VEXObject):
         self._exit_statements = exit_statements
         self.default_exit_target = default_exit_target
 
-    def _from_py(self, irsb):
+    def _from_py(self, irsb: IRSB) -> None:
         self._set_attributes(
             irsb.statements,
             irsb.next,
@@ -647,12 +683,12 @@ class IRTypeEnv(VEXObject):
 
     __slots__ = ["types", "wordty"]
 
-    def __init__(self, arch, types=None):
+    def __init__(self, arch: Arch, types: list[str] | None = None):
         VEXObject.__init__(self)
         self.types = [] if types is None else types
         self.wordty = "Ity_I%d" % arch.bits
 
-    def __str__(self):
+    def __str__(self) -> str:
         return " ".join(("t%d:%s" % (i, t)) for i, t in enumerate(self.types))
 
     def lookup(self, tmp: int) -> str:
@@ -664,10 +700,10 @@ class IRTypeEnv(VEXObject):
             raise IndexError(tmp)
         return self.types[tmp]
 
-    def sizeof(self, tmp):
+    def sizeof(self, tmp: int) -> int:
         return get_type_size(self.lookup(tmp))
 
-    def add(self, ty):
+    def add(self, ty: str) -> int:
         """
         Add a new tmp of type `ty` to the environment. Returns the number of the new tmp.
         """
@@ -675,14 +711,14 @@ class IRTypeEnv(VEXObject):
         return self.types_used - 1
 
     @property
-    def types_used(self):
+    def types_used(self) -> int:
         return len(self.types)
 
     @staticmethod
-    def _from_c(arch, c_tyenv):
+    def _from_c(arch: Arch, c_tyenv: pvc.IRTypeEnv) -> IRTypeEnv:
         return IRTypeEnv(arch, [get_enum_from_int(ty, "IRType") for ty in c_tyenv.types])
 
-    def typecheck(self):
+    def typecheck(self) -> bool:
         for ty in self.types:
             try:
                 get_type_size(ty)

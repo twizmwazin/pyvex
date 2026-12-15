@@ -221,6 +221,7 @@ if (NOT CMAKE_CROSSCOMPILING)
         MODULE _pyvex
         OUTPUT ${CMAKE_BINARY_DIR}/_pyvex.pyi
         PYTHON_PATH $<TARGET_FILE_DIR:_pyvex>
+        PATTERN_FILE ${CMAKE_SOURCE_DIR}/pyvex_c/_pyvex.pat
         DEPENDS _pyvex
     )
     # Installed twice, like the C library

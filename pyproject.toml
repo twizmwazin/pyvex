@@ -87,3 +87,10 @@ select = [
   "I",
   "TID",
 ]
+
+[tool.pyright]
+include = ["pyvex", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+# Modules use each other's protected members, _from_c above all
+reportPrivateUsage = false

@@ -1,13 +1,15 @@
 import logging
 from collections import defaultdict
 from collections.abc import Buffer
-from typing import DefaultDict
+from typing import Any, DefaultDict, cast
 
 from pyvex import const
 from pyvex.block import IRSB
 from pyvex.const import vex_int_class
 from pyvex.errors import LiftingException, NeedStatementsNotification, PyVEXError, SkipStatementsError
 from pyvex.expr import Const
+
+from pyvex.types import Arch
 
 from .lifter import Lifter
 from .post_processor import Postprocessor
@@ -20,22 +22,22 @@ postprocessors: DefaultDict[str, list[type[Postprocessor]]] = defaultdict(list)
 
 def lift(
     data: Buffer,
-    addr,
-    arch,
-    max_bytes=None,
-    max_inst=None,
-    bytes_offset=0,
-    opt_level=1,
-    traceflags=0,
-    strict_block_end=True,
-    inner=False,
-    skip_stmts=False,
-    collect_data_refs=False,
-    cross_insn_opt=True,
-    load_from_ro_regions=False,
-    const_prop=False,
-    vex_archinfo=None,
-):
+    addr: int,
+    arch: Arch,
+    max_bytes: int | None = None,
+    max_inst: int | None = None,
+    bytes_offset: int = 0,
+    opt_level: int = 1,
+    traceflags: int = 0,
+    strict_block_end: bool = True,
+    inner: bool = False,
+    skip_stmts: bool = False,
+    collect_data_refs: bool = False,
+    cross_insn_opt: bool = True,
+    load_from_ro_regions: bool = False,
+    const_prop: bool = False,
+    vex_archinfo: dict[str, Any] | None = None,
+) -> IRSB:
     """
     Recursively lifts blocks using the registered lifters and postprocessors. Tries each lifter in the order in
     which they are registered on the data to lift.
@@ -74,7 +76,7 @@ def lift(
     if not data:
         raise PyVEXError("Cannot lift block with no data (data is empty)")
 
-    if isinstance(data, str):
+    if isinstance(cast("object", data), str):
         raise TypeError("Cannot pass unicode string as data to lifter")
 
     py_data = memoryview(data)
@@ -218,15 +220,11 @@ def lift(
             )
 
         next_addr = addr + final_irsb.size
-        if max_bytes is not None:
-            max_bytes -= final_irsb.size
-        if isinstance(data, (bytes, bytearray, memoryview)):
-            data_left = data[final_irsb.size :]
-        else:
-            data_left = data + final_irsb.size
+        max_bytes -= final_irsb.size
+        data_left = py_data[final_irsb.size :]
         if max_inst is not None:
             max_inst -= final_irsb.instructions
-        if (max_bytes is None or max_bytes > 0) and (max_inst is None or max_inst > 0) and data_left:
+        if max_bytes > 0 and (max_inst is None or max_inst > 0) and data_left:
             more_irsb = lift(
                 data_left,
                 next_addr,
@@ -291,7 +289,7 @@ def lift(
     return final_irsb
 
 
-def register(lifter, arch_name):
+def register(lifter: type[Lifter] | type[Postprocessor], arch_name: str) -> None:
     """
     Registers a Lifter or Postprocessor to be used by pyvex. Lifters are are given priority based on the order
     in which they are registered. Postprocessors will be run in registration order.
