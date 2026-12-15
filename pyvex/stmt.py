@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from . import expr
 from .const import IRConst
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IRRegArray, IRStmtTag, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .expr import Const, Get, IRExpr
 from .native import pvc
@@ -22,7 +22,7 @@ class IRStmt(VEXObject):
     IR statements in VEX represents operations with side-effects.
     """
 
-    tag: str
+    tag: IRStmtTag
     tag_int = 0  # set automatically at bottom of file
 
     __slots__ = []
@@ -57,7 +57,7 @@ class IRStmt(VEXObject):
         try:
             stmt_class = enum_to_stmt_class(c_stmt.tag)
         except KeyError:
-            raise PyVEXError("Unknown/unsupported IRStmtTag %s.\n" % get_enum_from_int(c_stmt.tag, "IRStmtTag"))
+            raise PyVEXError("Unknown/unsupported IRStmtTag %s.\n" % get_enum_from_int(c_stmt.tag, IRStmtTag))
         return stmt_class._from_c(c_stmt)
 
     def typecheck(self, tyenv: IRTypeEnv) -> bool:  # pylint: disable=unused-argument,no-self-use
@@ -104,7 +104,7 @@ class NoOp(IRStmt):
 
     __slots__ = []
 
-    tag = "Ist_NoOp"
+    tag = IRStmtTag.Ist_NoOp
 
     def pp_str(self, reg_name=None, arch=None, tyenv=None):
         return "IR-NoOp"
@@ -123,7 +123,7 @@ class IMark(IRStmt):
 
     __slots__ = ["addr", "len", "delta"]
 
-    tag = "Ist_IMark"
+    tag = IRStmtTag.Ist_IMark
 
     def __init__(self, addr: int, length: int, delta: int):
         self.addr = addr
@@ -145,7 +145,7 @@ class AbiHint(IRStmt):
 
     __slots__ = ["base", "len", "nia"]
 
-    tag = "Ist_AbiHint"
+    tag = IRStmtTag.Ist_AbiHint
 
     def __init__(self, base, length, nia):
         self.base = base
@@ -169,7 +169,7 @@ class Put(IRStmt):
 
     __slots__ = ["data", "offset"]
 
-    tag = "Ist_Put"
+    tag = IRStmtTag.Ist_Put
 
     def __init__(self, data: IRExpr, offset: int):
         self.data = data
@@ -200,7 +200,7 @@ class PutI(IRStmt):
 
     __slots__ = ["descr", "ix", "data", "bias"]
 
-    tag = "Ist_PutI"
+    tag = IRStmtTag.Ist_PutI
 
     def __init__(self, descr, ix, data, bias):
         self.descr = descr
@@ -238,7 +238,7 @@ class WrTmp(IRStmt):
 
     __slots__ = ["data", "tmp"]
 
-    tag = "Ist_WrTmp"
+    tag = IRStmtTag.Ist_WrTmp
 
     def __init__(self, tmp, data: IRExpr):
         self.tmp = tmp
@@ -276,7 +276,7 @@ class Store(IRStmt):
 
     __slots__ = ["addr", "data", "end"]
 
-    tag = "Ist_Store"
+    tag = IRStmtTag.Ist_Store
 
     def __init__(self, addr: IRExpr, data: IRExpr, end: str):
         self.addr = addr
@@ -321,7 +321,7 @@ class CAS(IRStmt):
 
     __slots__ = ["addr", "dataLo", "dataHi", "expdLo", "expdHi", "oldLo", "oldHi", "end"]
 
-    tag = "Ist_CAS"
+    tag = IRStmtTag.Ist_CAS
 
     def __init__(self, addr, dataLo, dataHi, expdLo, expdHi, oldLo, oldHi, end):
         self.addr = addr
@@ -407,7 +407,7 @@ class LLSC(IRStmt):
 
     __slots__ = ["addr", "storedata", "result", "end"]
 
-    tag = "Ist_LLSC"
+    tag = IRStmtTag.Ist_LLSC
 
     def __init__(self, addr: IRExpr, storedata: IRExpr, result: int, end: str):
         self.addr = addr
@@ -461,7 +461,7 @@ class LLSC(IRStmt):
 class MBE(IRStmt):
     __slots__ = ["event"]
 
-    tag = "Ist_MBE"
+    tag = IRStmtTag.Ist_MBE
 
     def __init__(self, event):
         self.event = event
@@ -477,7 +477,7 @@ class MBE(IRStmt):
 class Dirty(IRStmt):
     __slots__ = ["cee", "guard", "args", "tmp", "mFx", "mAddr", "mSize", "nFxState"]
 
-    tag = "Ist_Dirty"
+    tag = IRStmtTag.Ist_Dirty
 
     def __init__(self, cee, guard, args, tmp, mFx, mAddr, mSize, nFxState):
         self.cee = cee
@@ -525,7 +525,7 @@ class Exit(IRStmt):
 
     __slots__ = ["guard", "dst", "offsIP", "jk"]
 
-    tag = "Ist_Exit"
+    tag = IRStmtTag.Ist_Exit
 
     def __init__(self, guard: IRExpr, dst: IRConst, jk: str, offsIP: int):
         self.guard = guard
@@ -579,7 +579,7 @@ class LoadG(IRStmt):
 
     __slots__ = ["addr", "alt", "guard", "dst", "cvt", "end", "cvt_types"]
 
-    tag = "Ist_LoadG"
+    tag = IRStmtTag.Ist_LoadG
 
     def __init__(self, end: str, cvt: str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
         self.addr = addr
@@ -664,7 +664,7 @@ class StoreG(IRStmt):
 
     __slots__ = ["addr", "data", "guard", "end"]
 
-    tag = "Ist_StoreG"
+    tag = IRStmtTag.Ist_StoreG
 
     def __init__(self, end, addr, data, guard):
         self.addr = addr
@@ -738,4 +738,4 @@ def enum_to_stmt_class(tag_enum):
     try:
         return enum_to_stmt_mapping[tag_enum]
     except KeyError:
-        raise KeyError("No statement class for tag %s." % get_enum_from_int(tag_enum, "IRStmtTag"))
+        raise KeyError("No statement class for tag %s." % get_enum_from_int(tag_enum, IRStmtTag))

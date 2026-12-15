@@ -2,7 +2,7 @@
 import re
 from abc import ABC
 
-from .enums import VEXObject, get_enum_from_int
+from .enums import IRConstTag, VEXObject, get_enum_from_int
 from .errors import PyVEXError
 
 
@@ -12,7 +12,7 @@ class IRConst(VEXObject, ABC):
 
     type: str
     size: int
-    tag: str
+    tag: IRConstTag | str
     _value: int
 
     def pp(self):
@@ -27,7 +27,7 @@ class IRConst(VEXObject, ABC):
         if c_const is None:
             return None
 
-        tag = get_enum_from_int(c_const.tag, "IRConstTag")
+        tag = get_enum_from_int(c_const.tag, IRConstTag)
 
         try:
             return tag_to_const_class(tag)._from_c(c_const)
@@ -50,7 +50,7 @@ class U1(IRConst):
 
     type = "Ity_I1"
     size = 1
-    tag = "Ico_U1"
+    tag = IRConstTag.Ico_U1
     op_format = "1"
 
     def __init__(self, value):
@@ -69,7 +69,7 @@ class U8(IRConst):
 
     type = "Ity_I8"
     size = 8
-    tag = "Ico_U8"
+    tag = IRConstTag.Ico_U8
     op_format = "8"
 
     def __init__(self, value):
@@ -91,7 +91,7 @@ class U16(IRConst):
 
     type = "Ity_I16"
     size = 16
-    tag = "Ico_U16"
+    tag = IRConstTag.Ico_U16
     op_format = "16"
 
     def __init__(self, value):
@@ -118,7 +118,7 @@ class U32(IRConst):
 
     type = "Ity_I32"
     size = 32
-    tag = "Ico_U32"
+    tag = IRConstTag.Ico_U32
     op_format = "32"
 
     def __init__(self, value: int):
@@ -145,7 +145,7 @@ class U64(IRConst):
 
     type = "Ity_I64"
     size = 64
-    tag = "Ico_U64"
+    tag = IRConstTag.Ico_U64
     op_format = "64"
 
     def __init__(self, value):
@@ -177,7 +177,7 @@ def vex_int_class(size):
 
         class VexInt(IRConst):
             type = "Ity_I%d" % size
-            tag = "Ico_U%d" % size
+            tag = IRConstTag.coerce("Ico_U%d" % size)
             op_format = str(size)
 
             def __init__(self, value):
@@ -197,7 +197,7 @@ class F32(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F32"
-    tag = "Ico_F32"
+    tag = IRConstTag.Ico_F32
     op_format = "F32"
     size = 32
 
@@ -216,7 +216,7 @@ class F32i(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F32"
-    tag = "Ico_F32i"
+    tag = IRConstTag.Ico_F32i
     op_format = "F32"
     size = 32
 
@@ -235,7 +235,7 @@ class F64(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F64"
-    tag = "Ico_F64"
+    tag = IRConstTag.Ico_F64
     op_format = "F64"
     size = 64
 
@@ -254,7 +254,7 @@ class F64i(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F64"
-    tag = "Ico_F64i"
+    tag = IRConstTag.Ico_F64i
     op_format = "F64"
     size = 64
 
@@ -273,7 +273,7 @@ class V128(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_V128"
-    tag = "Ico_V128"
+    tag = IRConstTag.Ico_V128
     op_format = "V128"
     size = 128
 
@@ -299,7 +299,7 @@ class V256(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_V256"
-    tag = "Ico_V256"
+    tag = IRConstTag.Ico_V256
     op_format = "V256"
     size = 256
 
@@ -324,7 +324,7 @@ class V512(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_V512"
-    tag = "Ico_V512"
+    tag = IRConstTag.Ico_V512
     op_format = "V512"
     size = 512
 

@@ -5,7 +5,7 @@ import re
 from typing import TYPE_CHECKING
 
 from .const import U8, U16, U32, U64, IRConst, get_type_size
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IRExprTag, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .native import pvc
 
@@ -22,7 +22,7 @@ class IRExpr(VEXObject):
 
     __slots__ = []
 
-    tag: str | None = None
+    tag: IRExprTag | None = None
     tag_int = 0  # set automatically at bottom of file
 
     def pp(self):
@@ -107,7 +107,7 @@ class IRExpr(VEXObject):
         try:
             return enum_to_expr_class(c_expr.tag)._from_c(c_expr)
         except KeyError:
-            raise PyVEXError("Unknown/unsupported IRExprTag %s\n" % get_enum_from_int(c_expr.tag, "IRExprTag"))
+            raise PyVEXError("Unknown/unsupported IRExprTag %s\n" % get_enum_from_int(c_expr.tag, IRExprTag))
 
     _translate = _from_c
 
@@ -122,7 +122,7 @@ class Binder(IRExpr):
 
     __slots__ = ["binder"]
 
-    tag = "Iex_Binder"
+    tag = IRExprTag.Iex_Binder
 
     def __init__(self, binder):
         self.binder = binder
@@ -139,7 +139,7 @@ class Binder(IRExpr):
 
 
 class VECRET(IRExpr):
-    tag = "Iex_VECRET"
+    tag = IRExprTag.Iex_VECRET
 
     __slots__ = []
 
@@ -157,7 +157,7 @@ class VECRET(IRExpr):
 class GSPTR(IRExpr):
     __slots__ = []
 
-    tag = "Iex_GSPTR"
+    tag = IRExprTag.Iex_GSPTR
 
     def _pp_str(self):
         return "GSPTR"
@@ -177,7 +177,7 @@ class GetI(IRExpr):
 
     __slots__ = ["descr", "ix", "bias"]
 
-    tag = "Iex_GetI"
+    tag = IRExprTag.Iex_GetI
 
     def __init__(self, descr, ix, bias):
         self.descr = descr
@@ -213,7 +213,7 @@ class RdTmp(IRExpr):
 
     __slots__ = ["_tmp"]
 
-    tag = "Iex_RdTmp"
+    tag = IRExprTag.Iex_RdTmp
 
     def __init__(self, tmp):
         self._tmp = tmp
@@ -258,7 +258,7 @@ class Get(IRExpr):
 
     __slots__ = ["offset", "ty_int"]
 
-    tag = "Iex_Get"
+    tag = IRExprTag.Iex_Get
 
     def __init__(self, offset: int, ty: str, ty_int: int | None = None):
         self.offset = offset
@@ -301,7 +301,7 @@ class Qop(IRExpr):
 
     __slots__ = ["op", "args"]
 
-    tag = "Iex_Qop"
+    tag = IRExprTag.Iex_Qop
 
     def __init__(self, op, args):
         self.op = op
@@ -366,7 +366,7 @@ class Triop(IRExpr):
 
     __slots__ = ["op", "args"]
 
-    tag = "Iex_Triop"
+    tag = IRExprTag.Iex_Triop
 
     def __init__(self, op, args):
         self.op = op
@@ -422,7 +422,7 @@ class Binop(IRExpr):
 
     __slots__ = ["_op", "op_int", "args"]
 
-    tag = "Iex_Binop"
+    tag = IRExprTag.Iex_Binop
 
     def __init__(self, op, args, op_int=None):
         self.op_int = op_int
@@ -480,7 +480,7 @@ class Unop(IRExpr):
 
     __slots__ = ["op", "args"]
 
-    tag = "Iex_Unop"
+    tag = IRExprTag.Iex_Unop
 
     def __init__(self, op: str, args: list[IRExpr]):
         self.op = op
@@ -522,7 +522,7 @@ class Load(IRExpr):
 
     __slots__ = ["end", "ty", "addr"]
 
-    tag = "Iex_Load"
+    tag = IRExprTag.Iex_Load
 
     def __init__(self, end, ty, addr):
         self.end = end
@@ -568,7 +568,7 @@ class Const(IRExpr):
 
     __slots__ = ["_con"]
 
-    tag = "Iex_Const"
+    tag = IRExprTag.Iex_Const
 
     def __init__(self, con: IRConst):
         self._con = con
@@ -610,7 +610,7 @@ class ITE(IRExpr):
 
     __slots__ = ["cond", "iffalse", "iftrue"]
 
-    tag = "Iex_ITE"
+    tag = IRExprTag.Iex_ITE
 
     def __init__(self, cond, iffalse, iftrue):
         self.cond = cond
@@ -657,7 +657,7 @@ class CCall(IRExpr):
 
     __slots__ = ["retty", "cee", "args"]
 
-    tag = "Iex_CCall"
+    tag = IRExprTag.Iex_CCall
 
     def __init__(self, retty, cee, args):
         self.retty = retty
@@ -894,4 +894,4 @@ def enum_to_expr_class(tag_enum):
     try:
         return enum_to_expr_mapping[tag_enum]
     except KeyError:
-        raise KeyError("Cannot find expression class for type %s." % get_enum_from_int(tag_enum, "IRExprTag"))
+        raise KeyError("Cannot find expression class for type %s." % get_enum_from_int(tag_enum, IRExprTag))
