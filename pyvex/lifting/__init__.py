@@ -5,8 +5,8 @@ from .lifter import Lifter
 from .post_processor import Postprocessor
 from .zerodivision import ZeroDivisionPostProcessor
 
-for arch in LIBVEX_SUPPORTED_ARCHES:
-    register(LibVEXLifter, arch)
+for _arch in LIBVEX_SUPPORTED_ARCHES:
+    register(LibVEXLifter, _arch)
 register(AARCH64Spotter, "AARCH64")
 register(ARMSpotter, "ARM")
 register(ARMSpotter, "ARMEL")

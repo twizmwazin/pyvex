@@ -13,11 +13,13 @@ def test_mipsn32_uses_the_64_bit_guest():
       10000118: 3c1c0002 ; lui   $gp, 2
     """
     data = b"\x27\xbd\xff\xe0\xff\xbc\x00\x08\x3c\x1c\x00\x02"
-    kwargs = {"data": data, "mem_addr": 0x10000110, "num_inst": 3, "opt_level": 0}
 
-    n32 = pyvex.IRSB(arch=pyvex.ARCH_MIPSN32_BE, **kwargs)
-    m64 = pyvex.IRSB(arch=pyvex.ARCH_MIPS64_BE, **kwargs)
-    m32 = pyvex.IRSB(arch=pyvex.ARCH_MIPS32_BE, **kwargs)
+    def lift_as(arch: pyvex.arches.PyvexArch) -> pyvex.IRSB:
+        return pyvex.IRSB(data=data, mem_addr=0x10000110, arch=arch, num_inst=3, opt_level=0)
+
+    n32 = lift_as(pyvex.ARCH_MIPSN32_BE)
+    m64 = lift_as(pyvex.ARCH_MIPS64_BE)
+    m32 = lift_as(pyvex.ARCH_MIPS32_BE)
 
     assert n32.instructions == 3
     assert n32.size == 12

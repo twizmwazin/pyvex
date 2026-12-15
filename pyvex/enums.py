@@ -39,9 +39,9 @@ class IRCallee(VEXObject):
 
     def __init__(self, regparms: int, name: str, mcx_mask: int):
         VEXObject.__init__(self)
-        self.regparms = regparms
-        self.name = name
-        self.mcx_mask = mcx_mask
+        self.regparms: int = regparms
+        self.name: str = name
+        self.mcx_mask: int = mcx_mask
 
     def __str__(self) -> str:
         return str(self.name)
@@ -69,9 +69,9 @@ class IRRegArray(VEXObject):
 
     def __init__(self, base: int, elemTy: str, nElems: int):
         VEXObject.__init__(self)
-        self.base = base
-        self.elemTy = elemTy
-        self.nElems = nElems
+        self.base: int = base
+        self.elemTy: str = elemTy
+        self.nElems: int = nElems
 
     def __str__(self) -> str:
         return "%s:%sx%d" % (self.base, self.elemTy[4:], self.nElems)
@@ -84,7 +84,7 @@ class IRRegArray(VEXObject):
 ints_to_enums: dict[int, str] = {}
 enums_to_ints: dict[str, int] = {}
 irop_enums_to_ints: dict[str, int] = {}
-will_be_overwritten = ["Ircr_GT", "Ircr_LT", "IRICB_vbit", "IRICB_iropt", "Iop_FIRST_EVEX"]
+will_be_overwritten: list[str] = ["Ircr_GT", "Ircr_LT", "IRICB_vbit", "IRICB_iropt", "Iop_FIRST_EVEX"]
 
 # Per-enum-type int -> name tables, built from the C enums themselves.
 # Unlike the flat ints_to_enums map, these cannot suffer cross-enum integer

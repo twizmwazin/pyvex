@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import logging
 from collections.abc import Buffer, Iterator, Sequence
-from typing import cast
+from typing import ClassVar, cast
 
 from . import expr, stmt
 from .const import U1, IRConst, get_type_size
@@ -27,7 +27,7 @@ from .stmt import (
 )
 from .types import Arch
 
-log = logging.getLogger("pyvex.block")
+log: logging.Logger = logging.getLogger("pyvex.block")
 
 
 class IRSB(VEXObject):
@@ -72,9 +72,9 @@ class IRSB(VEXObject):
     ]
 
     # The following constants shall match the defs in pyvex.h
-    MAX_EXITS = 400
-    MAX_DATA_REFS = 2000
-    MAX_CONST_VALS = 1000
+    MAX_EXITS: ClassVar[int] = 400
+    MAX_DATA_REFS: ClassVar[int] = 2000
+    MAX_CONST_VALS: ClassVar[int] = 1000
 
     def __init__(
         self,
@@ -128,7 +128,7 @@ class IRSB(VEXObject):
         if max_bytes is None:
             max_bytes = num_bytes
         VEXObject.__init__(self)
-        self.addr = mem_addr
+        self.addr: int = mem_addr
         self.arch: Arch = arch
 
         self.statements: list[IRStmt] = []
@@ -683,8 +683,8 @@ class IRTypeEnv(VEXObject):
 
     def __init__(self, arch: Arch, types: list[str] | None = None):
         VEXObject.__init__(self)
-        self.types = [] if types is None else types
-        self.wordty = "Ity_I%d" % arch.bits
+        self.types: list[str] = [] if types is None else types
+        self.wordty: str = "Ity_I%d" % arch.bits
 
     def __str__(self) -> str:
         return " ".join(("t%d:%s" % (i, t)) for i, t in enumerate(self.types))

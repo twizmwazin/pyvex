@@ -3,17 +3,23 @@ from __future__ import annotations
 import copy
 import re
 from collections.abc import Callable, Sequence
+from typing import ClassVar
 
 from pyvex.block import IRSB
 from pyvex.const import U1, get_type_size, ty_to_const_class, vex_int_class
 from pyvex.enums import IRCallee
 from pyvex.expr import ITE, Binop, CCall, Const, Get, IRExpr, Load, RdTmp, Unop
 from pyvex.stmt import Dirty, Exit, IMark, IRStmt, NoOp, Put, Store, WrTmp
+from pyvex.types import Arch
 
 # What the operations take and give: a tmp or a constant
 Rdt = RdTmp | Const
 # Makes the name of an op out of the types of its arguments
 OpGenerator = Callable[[list[str]], str]
+# The operations that IRSBCustomizer makes out of op names; these become its methods
+UnaryOp = Callable[["IRSBCustomizer", Rdt], RdTmp]
+BinaryOp = Callable[["IRSBCustomizer", Rdt, Rdt], RdTmp]
+CompareOp = Callable[["IRSBCustomizer", Rdt, Rdt], Rdt]
 
 
 class JumpKind:
@@ -29,7 +35,7 @@ class JumpKind:
 
 
 class TypeMeta(type):
-    typemeta_re = re.compile(r"int_(?P<size>\d+)$")
+    typemeta_re: re.Pattern[str] = re.compile(r"int_(?P<size>\d+)$")
 
     def __getattr__(self, name: str) -> str:
         match = self.typemeta_re.match(name)
@@ -74,15 +80,15 @@ def make_format_op_generator(fmt_string: str) -> OpGenerator:
     return gen
 
 
-def mkbinop(fstring: str) -> Callable[[IRSBCustomizer, Rdt, Rdt], RdTmp]:
+def mkbinop(fstring: str) -> BinaryOp:
     return lambda self, expr_a, expr_b: self.op_binary(make_format_op_generator(fstring))(expr_a, expr_b)
 
 
-def mkunop(fstring: str) -> Callable[[IRSBCustomizer, Rdt], RdTmp]:
+def mkunop(fstring: str) -> UnaryOp:
     return lambda self, expr_a: self.op_unary(make_format_op_generator(fstring))(expr_a)
 
 
-def mkcmpop(fstring_fragment: str, signedness: str = "") -> Callable[[IRSBCustomizer, Rdt, Rdt], Rdt]:
+def mkcmpop(fstring_fragment: str, signedness: str = "") -> CompareOp:
     def cmpop(self: IRSBCustomizer, expr_a: Rdt, expr_b: Rdt) -> Rdt:
         ty = self.get_type(expr_a)
         fstring = f"Iop_Cmp{fstring_fragment}{{arg_t[0]}}{signedness}"
@@ -93,40 +99,40 @@ def mkcmpop(fstring_fragment: str, signedness: str = "") -> Callable[[IRSBCustom
 
 
 class IRSBCustomizer:
-    op_add = mkbinop("Iop_Add{arg_t[0]}")
-    op_sub = mkbinop("Iop_Sub{arg_t[0]}")
-    op_umul = mkbinop("Iop_Mul{arg_t[0]}")
-    op_smul = mkbinop("Iop_MullS{arg_t[0]}")
-    op_sdiv = mkbinop("Iop_DivS{arg_t[0]}")
-    op_udiv = mkbinop("Iop_DivU{arg_t[0]}")
+    op_add: ClassVar[BinaryOp] = mkbinop("Iop_Add{arg_t[0]}")
+    op_sub: ClassVar[BinaryOp] = mkbinop("Iop_Sub{arg_t[0]}")
+    op_umul: ClassVar[BinaryOp] = mkbinop("Iop_Mul{arg_t[0]}")
+    op_smul: ClassVar[BinaryOp] = mkbinop("Iop_MullS{arg_t[0]}")
+    op_sdiv: ClassVar[BinaryOp] = mkbinop("Iop_DivS{arg_t[0]}")
+    op_udiv: ClassVar[BinaryOp] = mkbinop("Iop_DivU{arg_t[0]}")
 
     # Custom operation that does not exist in libVEX
-    op_mod = mkbinop("Iop_Mod{arg_t[0]}")
+    op_mod: ClassVar[BinaryOp] = mkbinop("Iop_Mod{arg_t[0]}")
 
-    op_or = mkbinop("Iop_Or{arg_t[0]}")
-    op_and = mkbinop("Iop_And{arg_t[0]}")
-    op_xor = mkbinop("Iop_Xor{arg_t[0]}")
+    op_or: ClassVar[BinaryOp] = mkbinop("Iop_Or{arg_t[0]}")
+    op_and: ClassVar[BinaryOp] = mkbinop("Iop_And{arg_t[0]}")
+    op_xor: ClassVar[BinaryOp] = mkbinop("Iop_Xor{arg_t[0]}")
 
-    op_shr = mkbinop("Iop_Shr{arg_t[0]}")  # Shift Right (logical)
-    op_shl = mkbinop("Iop_Shl{arg_t[0]}")  # Shift Left (logical)
+    op_shr: ClassVar[BinaryOp] = mkbinop("Iop_Shr{arg_t[0]}")  # Shift Right (logical)
+    op_shl: ClassVar[BinaryOp] = mkbinop("Iop_Shl{arg_t[0]}")  # Shift Left (logical)
 
-    op_sar = mkbinop("Iop_Sar{arg_t[0]}")  # Shift Arithmetic Right operation
+    op_sar: ClassVar[BinaryOp] = mkbinop("Iop_Sar{arg_t[0]}")  # Shift Arithmetic Right operation
 
-    op_not = mkunop("Iop_Not{arg_t[0]}")
+    op_not: ClassVar[UnaryOp] = mkunop("Iop_Not{arg_t[0]}")
 
-    op_cmp_eq = mkcmpop("EQ")
-    op_cmp_ne = mkcmpop("NE")
-    op_cmp_slt = mkcmpop("LT", "S")
-    op_cmp_sle = mkcmpop("LE", "S")
-    op_cmp_ult = mkcmpop("LT", "U")
-    op_cmp_ule = mkcmpop("LE", "U")
-    op_cmp_sge = mkcmpop("GE", "S")
-    op_cmp_uge = mkcmpop("GE", "U")
-    op_cmp_sgt = mkcmpop("GT", "S")
-    op_cmp_ugt = mkcmpop("GT", "U")
+    op_cmp_eq: ClassVar[CompareOp] = mkcmpop("EQ")
+    op_cmp_ne: ClassVar[CompareOp] = mkcmpop("NE")
+    op_cmp_slt: ClassVar[CompareOp] = mkcmpop("LT", "S")
+    op_cmp_sle: ClassVar[CompareOp] = mkcmpop("LE", "S")
+    op_cmp_ult: ClassVar[CompareOp] = mkcmpop("LT", "U")
+    op_cmp_ule: ClassVar[CompareOp] = mkcmpop("LE", "U")
+    op_cmp_sge: ClassVar[CompareOp] = mkcmpop("GE", "S")
+    op_cmp_uge: ClassVar[CompareOp] = mkcmpop("GE", "U")
+    op_cmp_sgt: ClassVar[CompareOp] = mkcmpop("GT", "S")
+    op_cmp_ugt: ClassVar[CompareOp] = mkcmpop("GT", "U")
 
     def __init__(self, irsb: IRSB):
-        self.arch = irsb.arch
+        self.arch: Arch = irsb.arch
         self.irsb = irsb
 
     def get_type(self, rdt: IRExpr) -> str:

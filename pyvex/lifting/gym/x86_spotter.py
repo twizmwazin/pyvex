@@ -3,7 +3,7 @@ from typing import Any
 
 from pyvex.lifting.util import GymratLifter, Instruction, JumpKind, Type
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 # pylint: disable=missing-class-docstring
 
@@ -110,7 +110,7 @@ class Instruction_AAD(Instruction):
 
 
 class AMD64Spotter(GymratLifter):
-    instrs = [
+    instrs: list[type[Instruction]] = [
         Instruction_RDMSR,
         Instruction_XGETBV,
         Instruction_AAD,
@@ -122,7 +122,7 @@ class AMD64Spotter(GymratLifter):
 
 
 class X86Spotter(GymratLifter):
-    instrs = [
+    instrs: list[type[Instruction]] = [
         Instruction_RDMSR,
         Instruction_XGETBV,
         Instruction_AAD,

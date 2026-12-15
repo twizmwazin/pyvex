@@ -10,7 +10,7 @@ from pyvex.lifting.util.instr_helper import Instruction, ParseError
 from pyvex.lifting.util.lifter_helper import GymratLifter
 from pyvex.types import Arch
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 
 class ARMInstruction(Instruction):  # pylint: disable=abstract-method
@@ -799,6 +799,8 @@ class Instruction_WFI(ThumbInstruction):
 
 
 class ARMSpotter(GymratLifter):
+    instrs: list[type[Instruction]]
+
     arm_instrs: list[type[Instruction]] = [
         Instruction_MRC,
         Instruction_MCR,

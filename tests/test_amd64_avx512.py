@@ -24,12 +24,14 @@ KNOWN_UNDECODED = {
 }
 
 
-def lift(hexbytes, arch=ARCH_AMD64):
+def lift(hexbytes: str, arch: pyvex.arches.PyvexArch = ARCH_AMD64) -> pyvex.IRSB:
     return pyvex.lift(bytes.fromhex(hexbytes), 0x400000, arch)
 
 
 class TestAVX512Corpus(unittest.TestCase):
     """Every harvested encoding lifts, type-checks, and round-trips."""
+
+    corpus: list[tuple[str, str]]
 
     @classmethod
     def setUpClass(cls):
@@ -40,7 +42,7 @@ class TestAVX512Corpus(unittest.TestCase):
         assert len(self.corpus) > 2000
 
     def test_everything_decodes(self):
-        undecoded = []
+        undecoded: list[tuple[str, str]] = []
         for hexbytes, mnemonic in self.corpus:
             irsb = lift(hexbytes)
             if irsb.jumpkind == "Ijk_NoDecode":
@@ -58,7 +60,7 @@ class TestAVX512Corpus(unittest.TestCase):
 
     def test_known_gaps_still_missing(self):
         """If a gap starts decoding, KNOWN_UNDECODED is stale -- tighten it."""
-        seen = set()
+        seen: set[str] = set()
         for hexbytes, mnemonic in self.corpus:
             head = mnemonic.split()[0]
             if head in KNOWN_UNDECODED and lift(hexbytes).jumpkind == "Ijk_NoDecode":

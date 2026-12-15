@@ -13,7 +13,7 @@ from .native import pvc
 if TYPE_CHECKING:
     from .block import IRTypeEnv
 
-log = logging.getLogger("pyvex.expr")
+log: logging.Logger = logging.getLogger("pyvex.expr")
 
 
 class IRExpr(VEXObject):
@@ -23,7 +23,7 @@ class IRExpr(VEXObject):
 
     __slots__ = []
 
-    tag: str | None = None
+    tag: str
     tag_int = 0  # set automatically at bottom of file
 
     def pp(self) -> None:
@@ -124,7 +124,7 @@ class Binder(IRExpr):
     tag = "Iex_Binder"
 
     def __init__(self, binder: int):
-        self.binder = binder
+        self.binder: int = binder
 
     def _pp_str(self) -> str:
         return "Binder"
@@ -179,9 +179,9 @@ class GetI(IRExpr):
     tag = "Iex_GetI"
 
     def __init__(self, descr: IRRegArray, ix: IRExpr, bias: int):
-        self.descr = descr
-        self.ix = ix
-        self.bias = bias
+        self.descr: IRRegArray = descr
+        self.ix: IRExpr = ix
+        self.bias: int = bias
 
     @property
     def description(self) -> IRRegArray:
@@ -260,11 +260,11 @@ class Get(IRExpr):
     tag = "Iex_Get"
 
     def __init__(self, offset: int, ty: str, ty_int: int | None = None):
-        self.offset = offset
+        self.offset: int = offset
         if ty_int is None:
             self.ty_int = get_int_from_enum(ty)
         else:
-            self.ty_int = ty_int
+            self.ty_int: int = ty_int
 
     @property
     def ty(self) -> str:
@@ -303,8 +303,8 @@ class Qop(IRExpr):
     tag = "Iex_Qop"
 
     def __init__(self, op: str, args: list[IRExpr]):
-        self.op = op
-        self.args = args
+        self.op: str = op
+        self.args: list[IRExpr] = args
 
     def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
@@ -368,8 +368,8 @@ class Triop(IRExpr):
     tag = "Iex_Triop"
 
     def __init__(self, op: str, args: list[IRExpr]):
-        self.op = op
-        self.args = args
+        self.op: str = op
+        self.args: list[IRExpr] = args
 
     def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
@@ -424,8 +424,8 @@ class Binop(IRExpr):
     tag = "Iex_Binop"
 
     def __init__(self, op: str | None, args: list[IRExpr], op_int: int | None = None):
-        self.op_int = op_int
-        self.args = args
+        self.op_int: int | None = op_int
+        self.args: list[IRExpr] = args
         self._op = op if op is not None else None
 
     def _pp_str(self) -> str:
@@ -483,8 +483,8 @@ class Unop(IRExpr):
     tag = "Iex_Unop"
 
     def __init__(self, op: str, args: list[IRExpr]):
-        self.op = op
-        self.args = args
+        self.op: str = op
+        self.args: list[IRExpr] = args
 
     def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
@@ -525,9 +525,9 @@ class Load(IRExpr):
     tag = "Iex_Load"
 
     def __init__(self, end: str, ty: str, addr: IRExpr):
-        self.end = end
-        self.ty = ty
-        self.addr = addr
+        self.end: str = end
+        self.ty: str = ty
+        self.addr: IRExpr = addr
 
     @property
     def endness(self) -> str:
@@ -613,9 +613,9 @@ class ITE(IRExpr):
     tag = "Iex_ITE"
 
     def __init__(self, cond: IRExpr, iffalse: IRExpr, iftrue: IRExpr):
-        self.cond = cond
-        self.iffalse = iffalse
-        self.iftrue = iftrue
+        self.cond: IRExpr = cond
+        self.iffalse: IRExpr = iffalse
+        self.iftrue: IRExpr = iftrue
 
     def _pp_str(self) -> str:
         return f"ITE({self.cond},{self.iftrue},{self.iffalse})"
@@ -660,9 +660,9 @@ class CCall(IRExpr):
     tag = "Iex_CCall"
 
     def __init__(self, retty: str, cee: IRCallee, args: Iterable[IRExpr]):
-        self.retty = retty
-        self.cee = cee
-        self.args = tuple(args)
+        self.retty: str = retty
+        self.cee: IRCallee = cee
+        self.args: tuple[IRExpr, ...] = tuple(args)
 
     @property
     def ret_type(self) -> str:
@@ -735,14 +735,14 @@ def int_type_for_size(size: int) -> str:
 
 
 # precompiled regexes
-unop_signature_re = re.compile(r"Iop_(Not|Ctz|Clz)(?P<size>\d+)$")
-binop_signature_re = re.compile(r"Iop_(Add|Sub|Mul|Xor|Or|And|Div[SU]|Mod)(?P<size>\d+)$")
-shift_signature_re = re.compile(r"Iop_(Shl|Shr|Sar)(?P<size>\d+)$")
-cmp_signature_re_1 = re.compile(r"Iop_Cmp(EQ|NE)(?P<size>\d+)$")
-cmp_signature_re_2 = re.compile(r"Iop_Cmp(GT|GE|LT|LE)(?P<size>\d+)[SU]$")
-mull_signature_re = re.compile(r"Iop_Mull[SU](?P<size>\d+)$")
-half_signature_re = re.compile(r"Iop_DivMod[SU](?P<fullsize>\d+)to(?P<halfsize>\d+)$")
-cast_signature_re = re.compile(r"Iop_(?P<srcsize>\d+)(U|S|HI|HL)?to(?P<dstsize>\d+)")
+unop_signature_re: re.Pattern[str] = re.compile(r"Iop_(Not|Ctz|Clz)(?P<size>\d+)$")
+binop_signature_re: re.Pattern[str] = re.compile(r"Iop_(Add|Sub|Mul|Xor|Or|And|Div[SU]|Mod)(?P<size>\d+)$")
+shift_signature_re: re.Pattern[str] = re.compile(r"Iop_(Shl|Shr|Sar)(?P<size>\d+)$")
+cmp_signature_re_1: re.Pattern[str] = re.compile(r"Iop_Cmp(EQ|NE)(?P<size>\d+)$")
+cmp_signature_re_2: re.Pattern[str] = re.compile(r"Iop_Cmp(GT|GE|LT|LE)(?P<size>\d+)[SU]$")
+mull_signature_re: re.Pattern[str] = re.compile(r"Iop_Mull[SU](?P<size>\d+)$")
+half_signature_re: re.Pattern[str] = re.compile(r"Iop_DivMod[SU](?P<fullsize>\d+)to(?P<halfsize>\d+)$")
+cast_signature_re: re.Pattern[str] = re.compile(r"Iop_(?P<srcsize>\d+)(U|S|HI|HL)?to(?P<dstsize>\d+)")
 
 
 def unop_signature(op: str) -> OpSignature:
@@ -863,16 +863,20 @@ _globals = globals().copy()
 #
 tag_to_expr_mapping: dict[str, type[IRExpr]] = {}
 enum_to_expr_mapping: dict[int, type[IRExpr]] = {}
-tag_count = 0
-cls = None
-for cls in _globals.values():
-    if type(cls) is type and issubclass(cls, IRExpr) and cls is not IRExpr:
-        assert cls.tag is not None
-        tag_to_expr_mapping[cls.tag] = cls
-        enum_to_expr_mapping[get_int_from_enum(cls.tag)] = cls
-        cls.tag_int = tag_count
-        tag_count += 1
-del cls
+
+
+def _map_classes() -> int:
+    tag_count = 0
+    for cls in _globals.values():
+        if type(cls) is type and issubclass(cls, IRExpr) and cls is not IRExpr:
+            tag_to_expr_mapping[cls.tag] = cls
+            enum_to_expr_mapping[get_int_from_enum(cls.tag)] = cls
+            cls.tag_int = tag_count
+            tag_count += 1
+    return tag_count
+
+
+tag_count: int = _map_classes()
 
 
 def tag_to_expr_class(tag: str) -> type[IRExpr]:

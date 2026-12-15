@@ -20,7 +20,7 @@ class TestLift(unittest.TestCase):
             name = "nop"
             bin_format = "0000111100001111"
 
-            def compute_result(self, *args):
+            def compute_result(self, *args: object) -> None:
                 pass
 
         class NOPLifter(GymratLifter):
@@ -28,7 +28,7 @@ class TestLift(unittest.TestCase):
 
         lifter = NOPLifter(pyvex.ARCH_AMD64, 0)
         # this should not throw an exception
-        block = lifter.lift("\x0f\x0fa")
+        block = lifter.lift("\x0f\x0fa")  # pyright: ignore[reportArgumentType] # a str is still taken
         assert block.size == 2
         assert block.instructions == 1
         assert block.jumpkind == JumpKind.NoDecode

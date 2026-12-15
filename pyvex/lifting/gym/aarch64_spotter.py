@@ -3,7 +3,7 @@ import logging
 from pyvex.lifting.util.instr_helper import Instruction
 from pyvex.lifting.util.lifter_helper import GymratLifter
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 
 class Aarch64Instruction(Instruction):  # pylint: disable=abstract-method
@@ -37,4 +37,4 @@ class Instruction_MRS(Aarch64Instruction):
 
 
 class AARCH64Spotter(GymratLifter):
-    instrs = [Instruction_MRS, Instruction_MSR, Instruction_SYSL]
+    instrs: list[type[Instruction]] = [Instruction_MRS, Instruction_MSR, Instruction_SYSL]

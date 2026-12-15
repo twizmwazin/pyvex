@@ -3,11 +3,11 @@ import pyvex
 BASE = 0x1000
 
 
-def _stmts(irsb):
+def _stmts(irsb: pyvex.IRSB) -> list[str]:
     return [str(s) for s in irsb.statements if not isinstance(s, pyvex.stmt.IMark)]
 
 
-def _check_same_as_unprefixed(arch, prefix):
+def _check_same_as_unprefixed(arch: pyvex.arches.PyvexArch, prefix: bytes) -> None:
     # pushf ; ret
     plain = pyvex.lift(b"\x9c\xc3", BASE + 1, arch)
     junk = pyvex.lift(prefix + b"\x9c\xc3", BASE, arch)

@@ -8,7 +8,7 @@ from pyvex.types import LibvexArch
 
 from .lift_function import Lifter
 
-log = logging.getLogger("pyvex.lifting.libvex")
+log: logging.Logger = logging.getLogger("pyvex.lifting.libvex")
 
 _libvex_lock = threading.Lock()
 
@@ -63,9 +63,7 @@ class LibVEXLifter(Lifter):
             vex_arch = getattr(pvc, self.irsb.arch.vex_arch, None)
             assert vex_arch is not None
 
-            if self.bytes_offset is None:
-                self.bytes_offset = 0
-
+            bytes_offset = self.bytes_offset if self.bytes_offset is not None else 0
             if self.max_bytes is None or self.max_bytes > VEX_MAX_BYTES:
                 max_bytes = VEX_MAX_BYTES
             else:
@@ -89,7 +87,7 @@ class LibVEXLifter(Lifter):
                 vex_arch,
                 vex_archinfo,
                 self.data,
-                self.bytes_offset,
+                bytes_offset,
                 self.irsb.addr,
                 max_inst,
                 max_bytes,

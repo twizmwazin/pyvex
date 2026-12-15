@@ -108,7 +108,7 @@ class Instruction(metaclass=abc.ABCMeta):
         """
         self.addr = addr
         self.arch = arch
-        self.bitwidth = len(self.bin_format)
+        self.bitwidth: int = len(self.bin_format)
         self.data = self.parse(bitstrm)
 
     def __call__(
@@ -183,9 +183,7 @@ class Instruction(metaclass=abc.ABCMeta):
         to update each flag, which can then be overriden in the actual classes for each instruction.
         """
 
-    def match_instruction(
-        self, data: dict[str, str], bitstrm: bitstring.ConstBitStream
-    ) -> object:  # pylint: disable=unused-argument,no-self-use
+    def match_instruction(self, data: dict[str, str], bitstrm: bitstring.ConstBitStream) -> object:  # pylint: disable=unused-argument,no-self-use
         """
         Override this to extend the parsing functionality.
         This is great for if your arch has instruction "formats" that have an opcode that has to match.

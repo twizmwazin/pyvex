@@ -4,7 +4,7 @@ import pyvex
 
 
 @pytest.mark.parametrize("prefix", [b"", b"\xf0"], ids=["unlocked", "locked"])
-def test_cmpxchg_memory32_accumulator(prefix):
+def test_cmpxchg_memory32_accumulator(prefix: bytes):
     arch = pyvex.ARCH_AMD64
     code = prefix + b"\x0f\xb1\x0f"  # [lock] cmpxchg dword ptr [rdi], ecx
     block = pyvex.lift(code, 0x4000, arch, opt_level=-1)
@@ -14,7 +14,7 @@ def test_cmpxchg_memory32_accumulator(prefix):
     # Follow temporary copies from the accumulator write to its two inputs.
     definitions = {s.tmp: s.data for s in block.statements if isinstance(s, pyvex.stmt.WrTmp)}
 
-    def resolve(expr):
+    def resolve(expr: pyvex.expr.IRExpr) -> pyvex.expr.IRExpr:
         while isinstance(expr, pyvex.expr.RdTmp) and expr.tmp in definitions:
             expr = definitions[expr.tmp]
         return expr

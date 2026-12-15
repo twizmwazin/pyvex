@@ -6,7 +6,7 @@ from pyvex.native import pvc
 XMM0_OFFSET = 224
 
 
-def _lift(code: str, arch) -> pyvex.IRSB:
+def _lift(code: str, arch: pyvex.arches.PyvexArch) -> pyvex.IRSB:
     return pyvex.lift(
         bytes.fromhex(code),
         0x1000,
@@ -72,7 +72,7 @@ class TestDataRefsNonIntConsts(unittest.TestCase):
     def test_integer_zero_is_still_collected(self):
         # mov eax, 0; ret
         irsb = _lift("b800000000c3", pyvex.ARCH_AMD64)
-        assert any(ref.data_addr == 0 and ref.ins_addr == 0x1000 for ref in irsb.data_refs)
+        assert any(ref.data_addr == 0 and ref.ins_addr == 0x1000 for ref in irsb.data_refs or [])
 
 
 if __name__ == "__main__":

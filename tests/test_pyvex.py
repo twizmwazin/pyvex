@@ -5,12 +5,29 @@ import os
 import random
 import sys
 import unittest
+from collections.abc import Callable
 
 import pyvex
 from pyvex.lifting import LibVEXLifter
 
 if sys.platform == "linux":
     import resource
+
+
+def tmp_of(e: object) -> int:
+    """
+    The number of the tmp that an expression reads.
+    """
+    assert isinstance(e, pyvex.expr.RdTmp)
+    return e.tmp
+
+
+def con_of(e: object) -> pyvex.const.IRConst:
+    """
+    The constant of a constant expression.
+    """
+    assert isinstance(e, pyvex.expr.Const)
+    return e.con
 
 
 # pylint: disable=R0201
@@ -25,6 +42,7 @@ class TestPyvex(unittest.TestCase):
         # disable logging, as that may fill up log buffers somewhere
         logging.disable(logging.ERROR)
 
+        p = None
         for _ in range(10000):
             try:
                 s = os.urandom(32)
@@ -89,10 +107,12 @@ class TestPyvex(unittest.TestCase):
 
         cursize = len(irsb.tyenv.types)
         assert cursize > 0
-        print(irsb.statements[10].data)
-        print(irsb.statements[10].data.tmp)
-        print(irsb.tyenv.types[irsb.statements[10].data.tmp])
-        assert irsb.tyenv.lookup(irsb.statements[10].data.tmp) == "Ity_I64"
+        stmt = irsb.statements[10]
+        assert isinstance(stmt, (pyvex.stmt.WrTmp, pyvex.stmt.Put))
+        print(stmt.data)
+        print(tmp_of(stmt.data))
+        print(irsb.tyenv.types[tmp_of(stmt.data)])
+        assert irsb.tyenv.lookup(tmp_of(stmt.data)) == "Ity_I64"
 
     def test_two_irsb(self):
         irsb1 = pyvex.IRSB(data=b"\x5d\xc3", mem_addr=0, arch=pyvex.ARCH_AMD64)
@@ -176,9 +196,9 @@ class TestPyvex(unittest.TestCase):
         b = pyvex.IRExpr.RdTmp.get_instance(456)
 
         m = pyvex.IRStmt.AbiHint(a, 10, b)
-        assert m.base.tmp == 123
+        assert tmp_of(m.base) == 123
         assert m.len == 10
-        assert m.nia.tmp == 456
+        assert tmp_of(m.nia) == 456
 
     def test_irstmt_put(self):
         self.assertRaises(Exception, pyvex.IRStmt.Put, ())
@@ -188,7 +208,7 @@ class TestPyvex(unittest.TestCase):
         print("Put stmt:", end=" ")
         print(m)
         print("")
-        assert m.data.tmp == 123
+        assert tmp_of(m.data) == 123
         assert m.offset == 10
 
     def test_irexpr_puti(self):
@@ -197,9 +217,9 @@ class TestPyvex(unittest.TestCase):
         d = pyvex.IRExpr.RdTmp.get_instance(30)
         m = pyvex.IRStmt.PutI(r, i, d, 2)
         assert m.descr.base == 10
-        assert m.ix.tmp == 5
+        assert tmp_of(m.ix) == 5
         assert m.bias == 2
-        assert m.data.tmp == d.tmp
+        assert tmp_of(m.data) == d.tmp
 
         self.assertRaises(Exception, pyvex.IRStmt.PutI, ())
 
@@ -210,7 +230,7 @@ class TestPyvex(unittest.TestCase):
         m = pyvex.IRStmt.WrTmp(10, a)
         assert m.tag == "Ist_WrTmp"
         assert m.tmp == 10
-        assert m.data.tmp == 123
+        assert tmp_of(m.data) == 123
 
     def test_irstmt_store(self):
         self.assertRaises(Exception, pyvex.IRStmt.Store, ())
@@ -220,8 +240,8 @@ class TestPyvex(unittest.TestCase):
         m = pyvex.IRStmt.Store(a, d, "Iend_LE")
         assert m.tag == "Ist_Store"
         assert m.endness == "Iend_LE"
-        assert m.addr.tmp == a.tmp
-        assert m.data.tmp == d.tmp
+        assert tmp_of(m.addr) == a.tmp
+        assert tmp_of(m.data) == d.tmp
 
     def test_irstmt_cas(self):
         self.assertRaises(Exception, pyvex.IRStmt.CAS, ())
@@ -232,27 +252,25 @@ class TestPyvex(unittest.TestCase):
         dh = pyvex.IRExpr.RdTmp.get_instance(21)
         dl = pyvex.IRExpr.RdTmp.get_instance(22)
 
-        args = {
-            "oldHi": 1,
-            "oldLo": 2,
-            "end": "Iend_LE",
-            "addr": a,
-            "expdHi": eh,
-            "expdLo": el,
-            "dataHi": dh,
-            "dataLo": dl,
-        }
-
-        m = pyvex.IRStmt.CAS(**args)
+        m = pyvex.IRStmt.CAS(
+            oldHi=1,
+            oldLo=2,
+            end="Iend_LE",
+            addr=a,
+            expdHi=eh,
+            expdLo=el,
+            dataHi=dh,
+            dataLo=dl,
+        )
         assert m.tag == "Ist_CAS"
         assert m.endness == "Iend_LE"
         assert m.oldHi == 1
         assert m.oldLo == 2
-        assert m.addr.tmp == a.tmp
-        assert m.expdHi.tmp == eh.tmp
-        assert m.expdLo.tmp == el.tmp
-        assert m.dataHi.tmp == dh.tmp
-        assert m.dataLo.tmp == dl.tmp
+        assert tmp_of(m.addr) == a.tmp
+        assert tmp_of(m.expdHi) == eh.tmp
+        assert tmp_of(m.expdLo) == el.tmp
+        assert tmp_of(m.dataHi) == dh.tmp
+        assert tmp_of(m.dataLo) == dl.tmp
 
     def test_irstmt_loadg(self):
         self.assertRaises(Exception, pyvex.IRStmt.LoadG, ())
@@ -261,23 +279,21 @@ class TestPyvex(unittest.TestCase):
         alt = pyvex.IRExpr.RdTmp.get_instance(11)
         guard = pyvex.IRExpr.RdTmp.get_instance(12)
 
-        args = {
-            "dst": 1,
-            "end": "Iend_LE",
-            "addr": a,
-            "alt": alt,
-            "guard": guard,
-            "cvt": "ILGop_Ident32",
-        }
-
-        m = pyvex.IRStmt.LoadG(**args)
+        m = pyvex.IRStmt.LoadG(
+            dst=1,
+            end="Iend_LE",
+            addr=a,
+            alt=alt,
+            guard=guard,
+            cvt="ILGop_Ident32",
+        )
         assert m.tag == "Ist_LoadG"
         assert m.end == "Iend_LE"
         assert m.cvt == "ILGop_Ident32"
         assert m.dst == 1
-        assert m.addr.tmp == a.tmp
-        assert m.alt.tmp == alt.tmp
-        assert m.guard.tmp == guard.tmp
+        assert tmp_of(m.addr) == a.tmp
+        assert tmp_of(m.alt) == alt.tmp
+        assert tmp_of(m.guard) == guard.tmp
 
         assert m.cvt_types == ("Ity_I32", "Ity_I32")
 
@@ -288,14 +304,12 @@ class TestPyvex(unittest.TestCase):
         data = pyvex.IRExpr.RdTmp.get_instance(11)
         guard = pyvex.IRExpr.RdTmp.get_instance(12)
 
-        args = {"end": "Iend_LE", "addr": a, "data": data, "guard": guard}
-
-        m = pyvex.IRStmt.StoreG(**args)
+        m = pyvex.IRStmt.StoreG(end="Iend_LE", addr=a, data=data, guard=guard)
         assert m.tag == "Ist_StoreG"
         assert m.end == "Iend_LE"
-        assert m.addr.tmp == a.tmp
-        assert m.data.tmp == data.tmp
-        assert m.guard.tmp == guard.tmp
+        assert tmp_of(m.addr) == a.tmp
+        assert tmp_of(m.data) == data.tmp
+        assert tmp_of(m.guard) == guard.tmp
 
     def test_irstmt_llsc(self):
         self.assertRaises(Exception, pyvex.IRStmt.LLSC)
@@ -306,8 +320,8 @@ class TestPyvex(unittest.TestCase):
         assert m.tag == "Ist_LLSC"
         assert m.endness == "Iend_LE"
         assert m.result == 1
-        assert m.addr.tmp == a.tmp
-        assert m.storedata.tmp == d.tmp
+        assert tmp_of(m.addr) == a.tmp
+        assert tmp_of(m.storedata) == d.tmp
 
     def test_irstmt_mbe(self):
         m = pyvex.IRStmt.MBE("Imbe_CancelReservation")
@@ -317,15 +331,17 @@ class TestPyvex(unittest.TestCase):
 
     def test_irstmt_dirty(self):
         args = [pyvex.IRExpr.RdTmp.get_instance(i) for i in range(10)]
-        m = pyvex.IRStmt.Dirty("test_dirty", pyvex.IRConst.U8(1), args, 15, "Ifx_None", 0, 1, 0)
-        assert m.cee == "test_dirty"
-        assert isinstance(m.guard, pyvex.IRConst.U8)
+        callee = pyvex.IRCallee(0, "test_dirty", 0xFFFF)
+        guard = pyvex.IRExpr.Const(pyvex.IRConst.U1(1))
+        m = pyvex.IRStmt.Dirty(callee, guard, args, 15, "Ifx_None", None, 1, 0)
+        assert m.cee.name == "test_dirty"
+        assert m.guard is guard
         assert m.tmp == 15
         assert m.mFx == "Ifx_None"
         assert m.nFxState == 0
 
         for n, a in enumerate(m.args):
-            assert a.tmp == args[n].tmp
+            assert tmp_of(a) == args[n].tmp
 
     def test_irstmt_exit(self):
         self.assertRaises(Exception, pyvex.IRStmt.Exit)
@@ -337,7 +353,7 @@ class TestPyvex(unittest.TestCase):
         assert m.tag == "Ist_Exit"
         assert m.jumpkind == "Ijk_Ret"
         assert m.offsIP == 10
-        assert m.guard.tmp == g.tmp
+        assert tmp_of(m.guard) == g.tmp
         assert m.dst.value == d.value
 
     ##################
@@ -355,7 +371,7 @@ class TestPyvex(unittest.TestCase):
     ### IRConst.s ###
     ################
 
-    def helper_const_subtype(self, subtype, tag, value):
+    def helper_const_subtype(self, subtype: Callable[..., pyvex.const.IRConst], tag: str, value: float) -> None:
         print("Testing %s" % tag)
         self.assertRaises(Exception, subtype)
 
@@ -403,7 +419,7 @@ class TestPyvex(unittest.TestCase):
         i = pyvex.IRExpr.RdTmp.get_instance(5)
         m = pyvex.IRExpr.GetI(r, i, 2)
         assert m.description.base == 10
-        assert m.index.tmp == 5
+        assert tmp_of(m.index) == 5
         assert m.bias == 2
 
         self.assertRaises(Exception, pyvex.IRExpr.GetI)
@@ -414,7 +430,7 @@ class TestPyvex(unittest.TestCase):
         assert m.tmp == 123
 
         irsb = pyvex.IRSB(b"\x90\x5d\xc3", mem_addr=0x0, arch=pyvex.ARCH_AMD64)
-        print("TMP:", irsb.next.tmp)
+        print("TMP:", tmp_of(irsb.next))
 
     def test_irexpr_get(self):
         m = pyvex.IRExpr.Get(0, "Ity_I64")
@@ -432,10 +448,10 @@ class TestPyvex(unittest.TestCase):
         m = pyvex.IRExpr.Qop(op, [a, b, c, d])
 
         assert m.op == op
-        assert m.args[1].type == b.type
+        assert m.args[1] is b
 
         assert len(m.args) == 4
-        assert m.args[2].tmp == c.tmp
+        assert tmp_of(m.args[2]) == c.tmp
 
     def test_irexpr_triop(self):
         a = pyvex.IRExpr.Get(0, "Ity_I64")
@@ -446,10 +462,10 @@ class TestPyvex(unittest.TestCase):
         m = pyvex.IRExpr.Triop(op, [a, b, c])
 
         assert m.op == op
-        assert m.args[1].type == b.type
+        assert m.args[1] is b
 
         assert len(m.args) == 3
-        assert m.args[2].tmp == c.tmp
+        assert tmp_of(m.args[2]) == c.tmp
 
     def test_irexpr_binop(self):
         a = pyvex.IRExpr.Get(0, "Ity_I64")
@@ -459,10 +475,10 @@ class TestPyvex(unittest.TestCase):
         m = pyvex.IRExpr.Binop(op, [a, c])
 
         assert m.op == op
-        assert m.args[1].tmp == c.tmp
+        assert tmp_of(m.args[1]) == c.tmp
 
         assert len(m.args) == 2
-        assert m.args[1].tmp == c.tmp
+        assert tmp_of(m.args[1]) == c.tmp
 
     def test_irexpr_unop(self):
         a = pyvex.IRExpr.Get(0, "Ity_I64")
@@ -472,7 +488,7 @@ class TestPyvex(unittest.TestCase):
 
         assert m.op == op
         assert len(m.args) == 1
-        assert m.args[0].offset == a.offset
+        assert m.args[0] is a
 
     def test_irexpr_load(self):
         a = pyvex.IRExpr.Get(0, "Ity_I64")
@@ -509,7 +525,7 @@ class TestPyvex(unittest.TestCase):
 
         m = pyvex.IRExpr.ITE(a, iffalse, iftrue)
 
-        assert m.iftrue.con.value == iftrue.con.value
+        assert con_of(m.iftrue).value == iftrue.con.value
 
     def test_irexpr_ccall(self):
         callee = pyvex.IRCallee(3, "test_name", 0xFFFFFF)
@@ -521,9 +537,9 @@ class TestPyvex(unittest.TestCase):
         assert m.ret_type == "Ity_I64"
 
         for n, a in enumerate(m.args):
-            assert a.tmp == args[n].tmp
+            assert tmp_of(a) == args[n].tmp
 
-        m = pyvex.IRExpr.CCall(callee, "Ity_I64", ())
+        m = pyvex.IRExpr.CCall("Ity_I64", callee, ())
         assert len(m.args) == 0
 
 

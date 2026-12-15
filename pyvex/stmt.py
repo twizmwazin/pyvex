@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from .block import IRTypeEnv
     from .types import Arch
 
-log = logging.getLogger("pyvex.stmt")
+log: logging.Logger = logging.getLogger("pyvex.stmt")
 
 
 def _opt_expr(c_expr: pvc.IRExpr | None) -> IRExpr | None:
@@ -128,9 +128,9 @@ class IMark(IRStmt):
     tag = "Ist_IMark"
 
     def __init__(self, addr: int, length: int, delta: int):
-        self.addr = addr
-        self.len = length
-        self.delta = delta
+        self.addr: int = addr
+        self.len: int = length
+        self.delta: int = delta
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "------ IMark(0x%x, %d, %d) ------" % (self.addr, self.len, self.delta)
@@ -150,9 +150,9 @@ class AbiHint(IRStmt):
     tag = "Ist_AbiHint"
 
     def __init__(self, base: IRExpr, length: int, nia: IRExpr):
-        self.base = base
-        self.len = length
-        self.nia = nia
+        self.base: IRExpr = base
+        self.len: int = length
+        self.nia: IRExpr = nia
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "====== AbiHint(0x%s, %d, %s) ======" % (self.base, self.len, self.nia)
@@ -174,8 +174,8 @@ class Put(IRStmt):
     tag = "Ist_Put"
 
     def __init__(self, data: IRExpr, offset: int):
-        self.data = data
-        self.offset = offset
+        self.data: IRExpr = data
+        self.offset: int = offset
 
     ## TODO: Check if result_size and arch are available before looking of arch register name
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
@@ -205,10 +205,10 @@ class PutI(IRStmt):
     tag = "Ist_PutI"
 
     def __init__(self, descr: IRRegArray, ix: IRExpr, data: IRExpr, bias: int):
-        self.descr = descr
-        self.ix = ix
-        self.data = data
-        self.bias = bias
+        self.descr: IRRegArray = descr
+        self.ix: IRExpr = ix
+        self.data: IRExpr = data
+        self.bias: int = bias
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "PutI(%s)[%s,%d] = %s" % (self.descr, self.ix, self.bias, self.data)
@@ -243,8 +243,8 @@ class WrTmp(IRStmt):
     tag = "Ist_WrTmp"
 
     def __init__(self, tmp: int, data: IRExpr):
-        self.tmp = tmp
-        self.data = data
+        self.tmp: int = tmp
+        self.data: IRExpr = data
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         # Support for named register in string representation of expr.Get
@@ -281,9 +281,9 @@ class Store(IRStmt):
     tag = "Ist_Store"
 
     def __init__(self, addr: IRExpr, data: IRExpr, end: str):
-        self.addr = addr
-        self.data = data
-        self.end = end
+        self.addr: IRExpr = addr
+        self.data: IRExpr = data
+        self.end: str = end
 
     @property
     def endness(self) -> str:
@@ -336,14 +336,14 @@ class CAS(IRStmt):
         oldHi: int,
         end: str,
     ):
-        self.addr = addr
-        self.dataLo = dataLo
-        self.dataHi = dataHi
-        self.expdLo = expdLo
-        self.expdHi = expdHi
-        self.oldLo = oldLo
-        self.oldHi = oldHi
-        self.end = end
+        self.addr: IRExpr = addr
+        self.dataLo: IRExpr = dataLo
+        self.dataHi: IRExpr | None = dataHi
+        self.expdLo: IRExpr = expdLo
+        self.expdHi: IRExpr | None = expdHi
+        self.oldLo: int = oldLo
+        self.oldHi: int = oldHi
+        self.end: str = end
 
     @property
     def endness(self) -> str:
@@ -425,10 +425,10 @@ class LLSC(IRStmt):
     tag = "Ist_LLSC"
 
     def __init__(self, addr: IRExpr, storedata: IRExpr | None, result: int, end: str):
-        self.addr = addr
-        self.storedata = storedata
-        self.result = result
-        self.end = end
+        self.addr: IRExpr = addr
+        self.storedata: IRExpr | None = storedata
+        self.result: int = result
+        self.end: str = end
 
     @property
     def endness(self) -> str:
@@ -479,7 +479,7 @@ class MBE(IRStmt):
     tag = "Ist_MBE"
 
     def __init__(self, event: str):
-        self.event = event
+        self.event: str = event
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "MBusEvent-" + self.event
@@ -505,14 +505,14 @@ class Dirty(IRStmt):
         mSize: int | None,
         nFxState: int | None,
     ):
-        self.cee = cee
-        self.guard = guard
-        self.args = tuple(args)
-        self.tmp = tmp
-        self.mFx = mFx
-        self.mAddr = mAddr
-        self.mSize = mSize
-        self.nFxState = nFxState
+        self.cee: IRCallee = cee
+        self.guard: IRExpr = guard
+        self.args: tuple[IRExpr, ...] = tuple(args)
+        self.tmp: int = tmp
+        self.mFx: str | None = mFx
+        self.mAddr: IRExpr | None = mAddr
+        self.mSize: int | None = mSize
+        self.nFxState: int | None = nFxState
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "t{} = DIRTY {} {} ::: {}({})".format(
@@ -553,10 +553,10 @@ class Exit(IRStmt):
     tag = "Ist_Exit"
 
     def __init__(self, guard: IRExpr, dst: IRConst, jk: str, offsIP: int):
-        self.guard = guard
-        self.dst = dst
-        self.offsIP = offsIP
-        self.jk = jk
+        self.guard: IRExpr = guard
+        self.dst: IRConst = dst
+        self.offsIP: int = offsIP
+        self.jk: str = jk
 
     @property
     def jumpkind(self) -> str:
@@ -607,16 +607,16 @@ class LoadG(IRStmt):
     tag = "Ist_LoadG"
 
     def __init__(self, end: str, cvt: str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
-        self.addr = addr
-        self.alt = alt
-        self.guard = guard
-        self.dst = dst
-        self.cvt = cvt
-        self.end = end
+        self.addr: IRExpr = addr
+        self.alt: IRExpr = alt
+        self.guard: IRExpr = guard
+        self.dst: int = dst
+        self.cvt: str = cvt
+        self.end: str = end
 
         # TODO separate this from the pyvex C implementation
         type_out, type_in = pvc.typeOfIRLoadGOp(get_int_from_enum(self.cvt))
-        self.cvt_types = (get_enum_from_int(type_in, "IRType"), get_enum_from_int(type_out, "IRType"))
+        self.cvt_types: tuple[str, str] = (get_enum_from_int(type_in, "IRType"), get_enum_from_int(type_out, "IRType"))
 
     @property
     def endness(self) -> str:
@@ -692,10 +692,10 @@ class StoreG(IRStmt):
     tag = "Ist_StoreG"
 
     def __init__(self, end: str, addr: IRExpr, data: IRExpr, guard: IRExpr):
-        self.addr = addr
-        self.data = data
-        self.guard = guard
-        self.end = end
+        self.addr: IRExpr = addr
+        self.data: IRExpr = data
+        self.guard: IRExpr = guard
+        self.end: str = end
 
     @property
     def endness(self) -> str:
@@ -741,15 +741,20 @@ _globals = globals().copy()
 #
 tag_to_stmt_mapping: dict[str, type[IRStmt]] = {}
 enum_to_stmt_mapping: dict[int, type[IRStmt]] = {}
-tag_count = 0
-cls = None
-for cls in _globals.values():
-    if type(cls) is type and issubclass(cls, IRStmt) and cls is not IRStmt:
-        tag_to_stmt_mapping[cls.tag] = cls
-        enum_to_stmt_mapping[get_int_from_enum(cls.tag)] = cls
-        cls.tag_int = tag_count
-        tag_count += 1
-del cls
+
+
+def _map_classes() -> int:
+    tag_count = 0
+    for cls in _globals.values():
+        if type(cls) is type and issubclass(cls, IRStmt) and cls is not IRStmt:
+            tag_to_stmt_mapping[cls.tag] = cls
+            enum_to_stmt_mapping[get_int_from_enum(cls.tag)] = cls
+            cls.tag_int = tag_count
+            tag_count += 1
+    return tag_count
+
+
+tag_count: int = _map_classes()
 
 
 def tag_to_stmt_class(tag: str) -> type[IRStmt]:

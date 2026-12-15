@@ -15,7 +15,7 @@ from .vex_helper import IRSBCustomizer, JumpKind
 if TYPE_CHECKING:
     from .instr_helper import Instruction
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 
 def is_empty(bitstrm: bitstring.ConstBitStream) -> bool:

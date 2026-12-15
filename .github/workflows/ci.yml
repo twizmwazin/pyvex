@@ -32,6 +32,9 @@ jobs:
         run: uv sync -p 3.12
       - name: Run tests
         run: uv run pytest tests
+      - name: Check types
+        if: startsWith(runner.os, 'Linux')
+        run: uv run pyright
 
   pyodide:
     name: Test (Pyodide)

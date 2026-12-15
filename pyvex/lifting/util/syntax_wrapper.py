@@ -65,9 +65,9 @@ def vvifyresults(f: Callable[Concatenate[VexValue, _P], Rdt]) -> Callable[Concat
 class VexValue:
     def __init__(self, irsb_c: IRSBCustomizer, rdt: Rdt, signed: bool = False):
         self.irsb_c = irsb_c
-        self.ty = self.irsb_c.get_type(rdt)
+        self.ty: str = self.irsb_c.get_type(rdt)
         self.rdt = rdt
-        self.width = get_type_size(self.ty)
+        self.width: int = get_type_size(self.ty)
         self._is_signed = signed
 
     @property

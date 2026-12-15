@@ -368,13 +368,13 @@ class V512(IRConst):
 
 
 predefined_types: list[type[IRConst]] = [U1, U8, U16, U32, U64, F32, F32i, F64, F64i, V128, V256, V512]
-predefined_types_map = {c.type: c for c in predefined_types}
-predefined_classes_map = {c.tag: c for c in predefined_types}
+predefined_types_map: dict[str, type[IRConst]] = {c.type: c for c in predefined_types}
+predefined_classes_map: dict[str, type[IRConst]] = {c.tag: c for c in predefined_types}
 
 # precompiled regexes
-int_ty_re = re.compile(r"Ity_I\d+")
-int_tag_re = re.compile(r"Ico_U\d+")
-tag_size_re = re.compile(r"Ico_[UFV](?P<size>\d+)i?")
+int_ty_re: re.Pattern[str] = re.compile(r"Ity_I\d+")
+int_tag_re: re.Pattern[str] = re.compile(r"Ico_U\d+")
+tag_size_re: re.Pattern[str] = re.compile(r"Ico_[UFV](?P<size>\d+)i?")
 
 
 def is_int_ty(ty: str) -> bool:
@@ -394,8 +394,8 @@ def get_tag_size(tag: str) -> int:
     return int(m.group("size"))
 
 
-type_str_re = re.compile(r"Ity_[IFDV](?P<size>\d+)")
-type_tag_str_re = re.compile(r"[IFDV]?(?P<size>\d+)[SU]?")
+type_str_re: re.Pattern[str] = re.compile(r"Ity_[IFDV](?P<size>\d+)")
+type_tag_str_re: re.Pattern[str] = re.compile(r"[IFDV]?(?P<size>\d+)[SU]?")
 
 
 def get_type_size(ty: str) -> int:

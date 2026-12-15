@@ -1,6 +1,14 @@
 import pyvex
 
 
+def con_of(e: object) -> pyvex.const.IRConst:
+    """
+    The constant of a constant expression.
+    """
+    assert isinstance(e, pyvex.expr.Const)
+    return e.con
+
+
 def test_ud2():
     # On x86 and amd64, ud2 is a valid 2-byte instruction that means "undefined instruction". Upon decoding a basic
     # block that ends with ud2, we should treat it as an explicit NoDecode, instead of skipping the instruction and
@@ -8,7 +16,7 @@ def test_ud2():
 
     b = pyvex.block.IRSB(b"\x90\x90\x0f\x0b\x90\x90", 0x20, pyvex.ARCH_AMD64)
     assert b.jumpkind == "Ijk_NoDecode"
-    assert b.next.con.value == 0x22
+    assert con_of(b.next).value == 0x22
     assert b.size == 4
 
 
@@ -18,7 +26,7 @@ def test_ud2_x86():
 
     b = pyvex.block.IRSB(b"\x90\x90\x0f\x0b\x90\x90", 0x20, pyvex.ARCH_X86)
     assert b.jumpkind == "Ijk_NoDecode"
-    assert b.next.con.value == 0x22
+    assert con_of(b.next).value == 0x22
     assert b.size == 4
 
 
@@ -28,7 +36,7 @@ def test_ud2_x86_leading():
 
     b = pyvex.block.IRSB(b"\x0f\x0b\x90\x90", 0x20, pyvex.ARCH_X86)
     assert b.jumpkind == "Ijk_NoDecode"
-    assert b.next.con.value == 0x20
+    assert con_of(b.next).value == 0x20
     assert b.size == 2
 
 

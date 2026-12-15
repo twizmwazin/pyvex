@@ -19,7 +19,7 @@ GARBAGE_WITH_BAD_EVEX = "02e862000000e949ffffff"
 MOV_RBP_RDI_RET = "4889fdc3"
 
 
-def lift(hexbytes):
+def lift(hexbytes: str) -> pyvex.IRSB:
     return pyvex.lift(bytes.fromhex(hexbytes), 0x400000, ARCH_AMD64)
 
 

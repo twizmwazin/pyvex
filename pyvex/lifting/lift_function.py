@@ -13,7 +13,7 @@ from pyvex.types import Arch
 from .lifter import Lifter
 from .post_processor import Postprocessor
 
-log = logging.getLogger(__name__)
+log: logging.Logger = logging.getLogger(__name__)
 
 lifters: DefaultDict[str, list[type[Lifter]]] = defaultdict(list)
 postprocessors: DefaultDict[str, list[type[Postprocessor]]] = defaultdict(list)

@@ -1,7 +1,6 @@
 import os
 
 import pyvex
-import pyvex.lifting
 from pyvex.lifting import register
 from pyvex.lifting.util import GymratLifter, Instruction, Type
 
@@ -15,10 +14,10 @@ class Instruction_IMAGINARY(Instruction):
     bin_format = bin(0x0FFF)[2:].zfill(16)
     name = "IMAGINARY"
 
-    def compute_result(self):
+    def compute_result(self) -> None:
         a = self.constant(10, Type.int_27)
         b = self.constant(20, Type.int_27)
-        a + b
+        _ = a + b
 
 
 class ImaginarySpotter(GymratLifter):
@@ -65,30 +64,30 @@ class Instruction_MSR(Instruction):
     bin_format = bin(0x8808F380)[2:].zfill(32)
     name = "MSR.W"
 
-    def compute_result(self):
+    def compute_result(self) -> None:
         a = self.constant(10, Type.int_27)
         b = self.constant(20, Type.int_27)
-        a + b
+        _ = a + b
 
 
 class Instruction_CPSIEI(Instruction):
     bin_format = bin(0xB662)[2:].zfill(16)
     name = "CPSIE I"
 
-    def compute_result(self):
+    def compute_result(self) -> None:
         a = self.constant(10, Type.int_27)
         b = self.constant(20, Type.int_27)
-        a + b
+        _ = a + b
 
 
 class Instruction_CPSIEF(Instruction):
     bin_format = bin(0xB661)[2:].zfill(16)
     name = "CPSIE F"
 
-    def compute_result(self):
+    def compute_result(self) -> None:
         a = self.constant(10, Type.int_27)
         b = self.constant(20, Type.int_27)
-        a + b
+        _ = a + b
 
 
 class CortexSpotter(GymratLifter):
@@ -103,8 +102,10 @@ def test_tmrs():
     ins = b"\xef\xf3\x08\x82"
     b = pyvex.block.IRSB(ins, 1, arch)
     assert b.jumpkind == "Ijk_Boring"
-    assert isinstance(b.statements[1].data, pyvex.expr.Get)
-    assert arch.translate_register_name(b.statements[1].data.offset) in ["sp", "r13"]
+    stmt = b.statements[1]
+    assert isinstance(stmt, pyvex.stmt.WrTmp)
+    assert isinstance(stmt.data, pyvex.expr.Get)
+    assert arch.translate_register_name(stmt.data.offset) in ["sp", "r13"]
     assert isinstance(b.statements[2], pyvex.stmt.Put)
 
 
@@ -113,8 +114,10 @@ def test_tmsr():
     inss = b"\x82\xf3\x08\x88"
     b = pyvex.block.IRSB(inss, 1, arch, opt_level=3)
     assert b.jumpkind == "Ijk_Boring"
-    assert isinstance(b.statements[1].data, pyvex.expr.Get)
-    assert arch.translate_register_name(b.statements[1].data.offset) == "r2"
+    stmt = b.statements[1]
+    assert isinstance(stmt, pyvex.stmt.WrTmp)
+    assert isinstance(stmt.data, pyvex.expr.Get)
+    assert arch.translate_register_name(stmt.data.offset) == "r2"
     assert isinstance(b.statements[2], pyvex.stmt.Put)
 
 
