@@ -30,8 +30,10 @@ from .block import IRSB, IRTypeEnv
 from .const import get_type_size, get_type_spec_size, tag_to_const_class
 from .enums import (
     IRCallee,
+    IREndness,
     IRRegArray,
     VEXObject,
+    VEXStrEnum,
     default_vex_archinfo,
     get_enum_from_int,
     get_int_from_enum,
@@ -60,8 +62,10 @@ __all__ = [
     "irop_enums_to_ints",
     "tag_to_const_class",
     "IRCallee",
+    "IREndness",
     "IRRegArray",
     "VEXObject",
+    "VEXStrEnum",
     "default_vex_archinfo",
     "get_enum_from_int",
     "get_int_from_enum",

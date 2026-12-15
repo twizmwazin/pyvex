@@ -5,7 +5,7 @@ import re
 from typing import TYPE_CHECKING
 
 from .const import U8, U16, U32, U64, IRConst, get_type_size
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IREndness, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .native import pvc
 
@@ -524,8 +524,8 @@ class Load(IRExpr):
 
     tag = "Iex_Load"
 
-    def __init__(self, end, ty, addr):
-        self.end = end
+    def __init__(self, end: IREndness | str, ty: str, addr):
+        self.end = IREndness.coerce(end)
         self.ty = ty
         self.addr = addr
 
@@ -543,7 +543,7 @@ class Load(IRExpr):
     @staticmethod
     def _from_c(c_expr):
         return Load(
-            get_enum_from_int(c_expr.Iex.Load.end, "IREndness"),
+            get_enum_from_int(c_expr.Iex.Load.end, IREndness),
             get_enum_from_int(c_expr.Iex.Load.ty, "IRType"),
             IRExpr._from_c(c_expr.Iex.Load.addr),
         )

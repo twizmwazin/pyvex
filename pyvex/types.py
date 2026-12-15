@@ -1,4 +1,7 @@
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from .enums import IREndness
 
 
 class Register(Protocol):
@@ -17,8 +20,8 @@ class Arch(Protocol):
     name: str
     ip_offset: int
     bits: int
-    instruction_endness: str
-    memory_endness: str
+    instruction_endness: "IREndness | str"
+    memory_endness: "IREndness | str"
     byte_width: int
     register_list: list[Register]
     registers: dict[str, tuple[int, int]]

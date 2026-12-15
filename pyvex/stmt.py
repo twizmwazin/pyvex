@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from . import expr
 from .const import IRConst
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import IRCallee, IREndness, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
 from .errors import PyVEXError
 from .expr import Const, Get, IRExpr
 from .native import pvc
@@ -278,10 +278,10 @@ class Store(IRStmt):
 
     tag = "Ist_Store"
 
-    def __init__(self, addr: IRExpr, data: IRExpr, end: str):
+    def __init__(self, addr: IRExpr, data: IRExpr, end: IREndness | str):
         self.addr = addr
         self.data = data
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -295,7 +295,7 @@ class Store(IRStmt):
         return Store(
             IRExpr._from_c(c_stmt.Ist.Store.addr),
             IRExpr._from_c(c_stmt.Ist.Store.data),
-            get_enum_from_int(c_stmt.Ist.Store.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.Store.end, IREndness),
         )
 
     def typecheck(self, tyenv):
@@ -308,7 +308,7 @@ class Store(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
         return True
@@ -331,7 +331,7 @@ class CAS(IRStmt):
         self.expdHi = expdHi
         self.oldLo = oldLo
         self.oldHi = oldHi
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -352,7 +352,7 @@ class CAS(IRStmt):
             IRExpr._from_c(c_stmt.Ist.CAS.details.expdHi),
             c_stmt.Ist.CAS.details.oldLo,
             c_stmt.Ist.CAS.details.oldHi,
-            get_enum_from_int(c_stmt.Ist.CAS.details.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.CAS.details.end, IREndness),
         )
 
     def typecheck(self, tyenv):
@@ -362,7 +362,7 @@ class CAS(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -409,11 +409,11 @@ class LLSC(IRStmt):
 
     tag = "Ist_LLSC"
 
-    def __init__(self, addr: IRExpr, storedata: IRExpr, result: int, end: str):
+    def __init__(self, addr: IRExpr, storedata: IRExpr, result: int, end: IREndness | str):
         self.addr = addr
         self.storedata = storedata
         self.result = result
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -431,7 +431,7 @@ class LLSC(IRStmt):
             IRExpr._from_c(c_stmt.Ist.LLSC.addr),
             IRExpr._from_c(c_stmt.Ist.LLSC.storedata),
             c_stmt.Ist.LLSC.result,
-            get_enum_from_int(c_stmt.Ist.LLSC.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.LLSC.end, IREndness),
         )
 
     def typecheck(self, tyenv):
@@ -441,7 +441,7 @@ class LLSC(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -581,13 +581,13 @@ class LoadG(IRStmt):
 
     tag = "Ist_LoadG"
 
-    def __init__(self, end: str, cvt: str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
+    def __init__(self, end: IREndness | str, cvt: str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
         self.addr = addr
         self.alt = alt
         self.guard = guard
         self.dst = dst
         self.cvt = cvt
-        self.end = end
+        self.end = IREndness.coerce(end)
 
         # TODO separate this from the pyvex C implementation
         type_out, type_in = pvc.typeOfIRLoadGOp(get_int_from_enum(self.cvt))
@@ -610,7 +610,7 @@ class LoadG(IRStmt):
     @staticmethod
     def _from_c(c_stmt):
         return LoadG(
-            get_enum_from_int(c_stmt.Ist.LoadG.details.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.LoadG.details.end, IREndness),
             get_enum_from_int(c_stmt.Ist.LoadG.details.cvt, "IRLoadGOp"),
             c_stmt.Ist.LoadG.details.dst,
             IRExpr._from_c(c_stmt.Ist.LoadG.details.addr),
@@ -625,7 +625,7 @@ class LoadG(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
@@ -670,7 +670,7 @@ class StoreG(IRStmt):
         self.addr = addr
         self.data = data
         self.guard = guard
-        self.end = end
+        self.end = IREndness.coerce(end)
 
     @property
     def endness(self):
@@ -682,7 +682,7 @@ class StoreG(IRStmt):
     @staticmethod
     def _from_c(c_stmt):
         return StoreG(
-            get_enum_from_int(c_stmt.Ist.StoreG.details.end, "IREndness"),
+            get_enum_from_int(c_stmt.Ist.StoreG.details.end, IREndness),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.addr),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.data),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.guard),
@@ -695,7 +695,7 @@ class StoreG(IRStmt):
         if addrty != tyenv.wordty:
             log.debug("addr must be full word for arch")
             return False
-        if self.end not in ("Iend_LE", "Iend_BE"):
+        if self.end not in (IREndness.Iend_LE, IREndness.Iend_BE):
             log.debug("invalid endness enum")
             return False
 
