@@ -6,7 +6,16 @@ from typing import TYPE_CHECKING
 
 from . import expr
 from .const import IRConst
-from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
+from .enums import (
+    IRCallee,
+    IREffect,
+    IRLoadGOp,
+    IRMBusEvent,
+    IRRegArray,
+    VEXObject,
+    get_enum_from_int,
+    get_int_from_enum,
+)
 from .errors import PyVEXError
 from .expr import Const, Get, IRExpr
 from .native import pvc
@@ -463,15 +472,15 @@ class MBE(IRStmt):
 
     tag = "Ist_MBE"
 
-    def __init__(self, event):
-        self.event = event
+    def __init__(self, event: IRMBusEvent | str):
+        self.event = IRMBusEvent.coerce(event)
 
     def pp_str(self, reg_name=None, arch=None, tyenv=None):
         return "MBusEvent-" + self.event
 
     @staticmethod
     def _from_c(c_stmt):
-        return MBE(get_enum_from_int(c_stmt.Ist.MBE.event, "IRMBusEvent"))
+        return MBE(get_enum_from_int(c_stmt.Ist.MBE.event, IRMBusEvent))
 
 
 class Dirty(IRStmt):
@@ -484,7 +493,7 @@ class Dirty(IRStmt):
         self.guard = guard
         self.args = tuple(args)
         self.tmp = tmp
-        self.mFx = mFx
+        self.mFx = IREffect.coerce(mFx)
         self.mAddr = mAddr
         self.mSize = mSize
         self.nFxState = nFxState
@@ -511,7 +520,7 @@ class Dirty(IRStmt):
             IRExpr._from_c(c_stmt.Ist.Dirty.details.guard),
             tuple(args),
             c_stmt.Ist.Dirty.details.tmp,
-            get_enum_from_int(c_stmt.Ist.Dirty.details.mFx, "IREffect"),
+            get_enum_from_int(c_stmt.Ist.Dirty.details.mFx, IREffect),
             IRExpr._from_c(c_stmt.Ist.Dirty.details.mAddr),
             c_stmt.Ist.Dirty.details.mSize,
             c_stmt.Ist.Dirty.details.nFxState,
@@ -581,12 +590,12 @@ class LoadG(IRStmt):
 
     tag = "Ist_LoadG"
 
-    def __init__(self, end: str, cvt: str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
+    def __init__(self, end: str, cvt: IRLoadGOp | str, dst: int, addr: IRExpr, alt: IRExpr, guard: IRExpr):
         self.addr = addr
         self.alt = alt
         self.guard = guard
         self.dst = dst
-        self.cvt = cvt
+        self.cvt = IRLoadGOp.coerce(cvt)
         self.end = end
 
         # TODO separate this from the pyvex C implementation
@@ -611,7 +620,7 @@ class LoadG(IRStmt):
     def _from_c(c_stmt):
         return LoadG(
             get_enum_from_int(c_stmt.Ist.LoadG.details.end, "IREndness"),
-            get_enum_from_int(c_stmt.Ist.LoadG.details.cvt, "IRLoadGOp"),
+            get_enum_from_int(c_stmt.Ist.LoadG.details.cvt, IRLoadGOp),
             c_stmt.Ist.LoadG.details.dst,
             IRExpr._from_c(c_stmt.Ist.LoadG.details.addr),
             IRExpr._from_c(c_stmt.Ist.LoadG.details.alt),
@@ -638,11 +647,11 @@ class LoadG(IRStmt):
         # The conversion decides the result width: the Ident* conversions keep
         # the loaded width, everything else widens to 32 bits.
         ident_widths = {
-            "ILGop_IdentV128": "Ity_V128",
-            "ILGop_Ident64": "Ity_I64",
-            "ILGop_Ident32": "Ity_I32",
-            "ILGop_Ident16": "Ity_I16",
-            "ILGop_Ident8": "Ity_I8",
+            IRLoadGOp.ILGop_IdentV128: "Ity_V128",
+            IRLoadGOp.ILGop_Ident64: "Ity_I64",
+            IRLoadGOp.ILGop_Ident32: "Ity_I32",
+            IRLoadGOp.ILGop_Ident16: "Ity_I16",
+            IRLoadGOp.ILGop_Ident8: "Ity_I8",
         }
         expected = ident_widths.get(self.cvt, "Ity_I32")
         if dstty != expected or altty != expected:

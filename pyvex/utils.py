@@ -24,6 +24,9 @@ def _dump_tuple(t: tuple) -> bytes:
             type_ = type(item)
             if type_ in _DUMP_BY_TYPE:
                 cnt += _DUMP_BY_TYPE[type_](item)
+            elif isinstance(item, str):
+                # str subclasses, i.e. enum members standing in for VEX enum strings, must hash like the string
+                cnt += _dump_str(item)
             else:
                 cnt += struct.pack("<Q", hash(item) & 0xFFFF_FFFF_FFFF_FFFF)
         cnt += b"\xf0"

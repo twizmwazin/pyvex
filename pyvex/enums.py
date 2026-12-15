@@ -1,4 +1,5 @@
-from typing import Any
+from enum import StrEnum, auto
+from typing import Any, Self, TypeVar
 
 from .native import pvc
 from .utils import stable_hash
@@ -26,6 +27,103 @@ class VEXObject:
             if isinstance(lst_val, list):
                 values[i] = tuple(lst_val)
         return stable_hash(tuple([type(self)] + values))
+
+
+_T = TypeVar("_T")
+
+
+class VEXStrEnum(StrEnum):
+    """
+    Base class for the VEX enums that pyvex represents by name.
+
+    Each member is named after its C enumerator and has that name as its value, so members are interchangeable with
+    the plain "VEX enum strings" that pyvex has historically used: ``IRLoadGOp.ILGop_Ident32 == "ILGop_Ident32"``,
+    both hash the same, and all of the string methods work.
+    """
+
+    @staticmethod
+    def _generate_next_value_(name, start, count, last_values):
+        return name
+
+    @classmethod
+    def coerce(cls, value: _T) -> Self | _T:
+        """
+        Convert an enum string to the corresponding member of this enum.
+
+        Anything that does not name a member of this enum is returned unchanged, since pyvex permits names that do not
+        exist in libVEX in some places, e.g. integer types of arbitrary width such as ``Ity_I24``, or the ``Iop_Mod*``
+        ops.
+        """
+        return cls._value2member_map_.get(value, value)  # type: ignore[return-value]
+
+    @property
+    def vex_int(self) -> int:
+        """
+        The integer value of this enumerator in libVEX.
+        """
+        return enums_to_ints[self]
+
+
+class IREffect(VEXStrEnum):
+    """
+    The effect of a dirty helper call on memory or guest state.
+    """
+
+    Ifx_None = auto()
+    Ifx_Read = auto()
+    Ifx_Write = auto()
+    Ifx_Modify = auto()
+
+
+class IRMBusEvent(VEXStrEnum):
+    """
+    A memory bus event.
+    """
+
+    Imbe_Fence = auto()
+    Imbe_CancelReservation = auto()
+
+
+class IRLoadGOp(VEXStrEnum):
+    """
+    The conversion applied to the value read by a guarded load.
+    """
+
+    ILGop_INVALID = auto()
+    ILGop_IdentV128 = auto()
+    ILGop_Ident64 = auto()
+    ILGop_Ident32 = auto()
+    ILGop_Ident16 = auto()
+    ILGop_Ident8 = auto()
+    ILGop_16Uto32 = auto()
+    ILGop_16Sto32 = auto()
+    ILGop_8Uto32 = auto()
+    ILGop_8Sto32 = auto()
+
+
+_STR_ENUMS: tuple[type[VEXStrEnum], ...] = (
+    IREffect,
+    IRMBusEvent,
+    IRLoadGOp,
+)
+#: The enums above whose members stand in for VEX enum strings, by the name of the C enum they mirror.
+STR_ENUMS: dict[str, type[VEXStrEnum]] = {cls.__name__: cls for cls in _STR_ENUMS}
+
+
+class _Passthrough(dict):
+    """
+    A dict that maps the keys it doesn't have to themselves.
+    """
+
+    def __missing__(self, key):
+        return key
+
+
+# The enums are consulted for every statement and expression that is created, so replace the generic implementation of
+# coerce with a plain dictionary lookup.
+for _enum in _STR_ENUMS:
+    _enum.coerce = _Passthrough(_enum._value2member_map_).__getitem__  # type: ignore[method-assign, assignment]
+del _enum
 
 
 class IRCallee(VEXObject):
@@ -90,7 +188,7 @@ will_be_overwritten = ["Ircr_GT", "Ircr_LT", "IRICB_vbit", "IRICB_iropt", "Iop_F
 # that knows which C enum a value belongs to should use these.  The "IROp"
 # table additionally folds in the members of the separate IROp_EVEX enum
 # (AVX-512 ops), which continue IROp's integer space.
-type_ints_to_enums: dict[str, dict[int, str]] = {}
+type_ints_to_enums: dict[str | type[VEXStrEnum], dict[int, str]] = {}
 
 # Enum member names that are range markers rather than real members; they
 # alias real members' integer values and lose any name conflict.
@@ -115,17 +213,27 @@ def _build_type_tables():
         for value, member in evex.items():
             if value not in irop:
                 irop[value] = member
+    # Hand out enum members rather than bare names wherever we have an enum.
+    members = {member.value: member for enum in STR_ENUMS.values() for member in enum}
+    for table in (ints_to_enums, *type_ints_to_enums.values()):
+        for value, name in list(table.items()):
+            table[value] = members.get(name, name)
+    # The tables can be looked up by the Python enum as well as by the name of the C enum.
+    for name, enum in STR_ENUMS.items():
+        type_ints_to_enums[enum] = type_ints_to_enums[name]
 
 
 def get_enum_from_int(i, enum_type=None):
     """
-    Translate a VEX enum value to its name.
+    Translate a VEX enum value to its name. The result is a member of the corresponding Python enum (e.g.
+    :class:`IREffect`) if there is one, and a plain string otherwise.
 
-    :param enum_type: The name of the C enum type ``i`` belongs to (e.g.
-                      ``"IROp"``, ``"IRType"``).  When given, the lookup uses
-                      that enum's own table and cannot be confused by another
-                      enum reusing the same integer.  When omitted, the legacy
-                      flat table is used.
+    :param enum_type: The C enum type ``i`` belongs to, as its name (e.g.
+                      ``"IROp"``, ``"IRType"``) or as the Python enum
+                      mirroring it (e.g. ``IREffect``).  When given,
+                      the lookup uses that enum's own table and cannot be
+                      confused by another enum reusing the same integer.  When
+                      omitted, the legacy flat table is used.
     """
     if enum_type is not None:
         return type_ints_to_enums[enum_type][i]
@@ -133,6 +241,9 @@ def get_enum_from_int(i, enum_type=None):
 
 
 def get_int_from_enum(e):
+    """
+    Translate a VEX enum name, or a member of one of the Python enums mirroring them, to its value in libVEX.
+    """
     return enums_to_ints[e]
 
 
