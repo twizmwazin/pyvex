@@ -22,13 +22,13 @@ class JumpKind:
 class TypeMeta(type):
     typemeta_re = re.compile(r"int_(?P<size>\d+)$")
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> str:
         match = self.typemeta_re.match(name)
         if match:
             width = int(match.group("size"))
             return vex_int_class(width).type
         else:
-            return type.__getattr__(name)
+            return super().__getattribute__(name)
 
 
 class Type(metaclass=TypeMeta):
