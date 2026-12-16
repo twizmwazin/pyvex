@@ -1,9 +1,13 @@
 # pylint:disable=missing-class-docstring,raise-missing-from,not-callable
 import re
 from abc import ABC
+from typing import TYPE_CHECKING
 
 from .enums import VEXObject, get_enum_from_int
 from .errors import PyVEXError
+
+if TYPE_CHECKING:
+    from .native import pvc
 
 
 # IRConst hierarchy
@@ -23,10 +27,7 @@ class IRConst(VEXObject, ABC):
         return self._value
 
     @staticmethod
-    def _from_c(c_const):
-        if c_const is None:
-            return None
-
+    def _from_c(c_const: "pvc.IRConst") -> "IRConst":
         tag = get_enum_from_int(c_const.tag, "IRConstTag")
 
         try:

@@ -100,10 +100,7 @@ class IRExpr(VEXObject):
                 v.replace_expression(replacements)
 
     @staticmethod
-    def _from_c(c_expr) -> IRExpr | None:
-        if c_expr is None:
-            return None
-
+    def _from_c(c_expr: pvc.IRExpr) -> IRExpr:
         try:
             return enum_to_expr_class(c_expr.tag)._from_c(c_expr)
         except KeyError:

@@ -17,6 +17,13 @@ if TYPE_CHECKING:
 log = logging.getLogger("pyvex.stmt")
 
 
+def _opt_expr(c_expr: pvc.IRExpr | None) -> IRExpr | None:
+    """
+    Translates an expression field that VEX leaves NULL when the statement has no use for it.
+    """
+    return None if c_expr is None else IRExpr._from_c(c_expr)
+
+
 class IRStmt(VEXObject):
     """
     IR statements in VEX represents operations with side-effects.
@@ -50,10 +57,7 @@ class IRStmt(VEXObject):
         return sum((e.constants for e in self.expressions), [])
 
     @staticmethod
-    def _from_c(c_stmt):
-        if c_stmt is None:
-            return None
-
+    def _from_c(c_stmt: pvc.IRStmt) -> IRStmt:
         try:
             stmt_class = enum_to_stmt_class(c_stmt.tag)
         except KeyError:
@@ -347,9 +351,9 @@ class CAS(IRStmt):
         return CAS(
             IRExpr._from_c(c_stmt.Ist.CAS.details.addr),
             IRExpr._from_c(c_stmt.Ist.CAS.details.dataLo),
-            IRExpr._from_c(c_stmt.Ist.CAS.details.dataHi),
+            _opt_expr(c_stmt.Ist.CAS.details.dataHi),
             IRExpr._from_c(c_stmt.Ist.CAS.details.expdLo),
-            IRExpr._from_c(c_stmt.Ist.CAS.details.expdHi),
+            _opt_expr(c_stmt.Ist.CAS.details.expdHi),
             c_stmt.Ist.CAS.details.oldLo,
             c_stmt.Ist.CAS.details.oldHi,
             get_enum_from_int(c_stmt.Ist.CAS.details.end, "IREndness"),
@@ -429,7 +433,7 @@ class LLSC(IRStmt):
     def _from_c(c_stmt):
         return LLSC(
             IRExpr._from_c(c_stmt.Ist.LLSC.addr),
-            IRExpr._from_c(c_stmt.Ist.LLSC.storedata),
+            _opt_expr(c_stmt.Ist.LLSC.storedata),
             c_stmt.Ist.LLSC.result,
             get_enum_from_int(c_stmt.Ist.LLSC.end, "IREndness"),
         )
@@ -512,7 +516,7 @@ class Dirty(IRStmt):
             tuple(args),
             c_stmt.Ist.Dirty.details.tmp,
             get_enum_from_int(c_stmt.Ist.Dirty.details.mFx, "IREffect"),
-            IRExpr._from_c(c_stmt.Ist.Dirty.details.mAddr),
+            _opt_expr(c_stmt.Ist.Dirty.details.mAddr),
             c_stmt.Ist.Dirty.details.mSize,
             c_stmt.Ist.Dirty.details.nFxState,
         )
