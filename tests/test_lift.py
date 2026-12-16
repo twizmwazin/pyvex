@@ -81,6 +81,14 @@ class TestLift(unittest.TestCase):
             assert lift(data2, 0x1000, arch, max_bytes=len(data) - 1).size == len(data) - 1
         self.assertRaises(TypeError, lift, object(), 0x1000, arch)
 
+    def test_undecodable_tail_in_buffer(self):
+        # nop, then a byte that does not decode, so lift() retries on the bytes that are left
+        code = b"\x90\x06\x90"
+        for data in (code, array.array("B", code), (ctypes.c_char * len(code))(*code)):
+            irsb = lift(data, 0x1000, pyvex.ARCH_AMD64)
+            assert irsb.size == 1
+            assert irsb.jumpkind == "Ijk_NoDecode"
+
     def test_max_bytes_with_bytes_offset(self):
         # https://github.com/angr/pyvex/issues/482
         # Lifting must stop at the end of data, not bytes_offset bytes past it.
