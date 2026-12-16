@@ -322,7 +322,7 @@ class IRSB(VEXObject):
 
             # Type assertions
             assert isinstance(self.next, expr.IRExpr), "Next expression is not an expression"
-            assert type(self.jumpkind is str), "Jumpkind is not a string"
+            assert isinstance(self.jumpkind, str), "Jumpkind is not a string"
             assert self.jumpkind.startswith("Ijk_"), "Jumpkind is not a jumpkind enum"
             assert self.tyenv.typecheck(), "Type environment contains invalid types"
 

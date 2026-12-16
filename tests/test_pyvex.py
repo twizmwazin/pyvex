@@ -74,6 +74,12 @@ class TestPyvex(unittest.TestCase):
         self.assertRaises(Exception, pyvex.IRSB)
         self.assertRaises(Exception, pyvex.IRSB, data="", arch=pyvex.ARCH_AMD64, mem_addr=0)
 
+    def test_irsb_typecheck_jumpkind(self):
+        irsb = pyvex.IRSB(data=b"\xc3", mem_addr=0, arch=pyvex.ARCH_AMD64)
+        assert irsb.typecheck()
+        irsb.jumpkind = 5
+        assert not irsb.typecheck()
+
     def test_irsb_arm(self):
         irsb = pyvex.IRSB(data=b"\x33\xff\x2f\xe1", mem_addr=0, arch=pyvex.ARCH_ARM_BE)
         assert len([i for i in irsb.statements if isinstance(i, pyvex.IRStmt.IMark)]) == 1
