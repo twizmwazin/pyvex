@@ -22,7 +22,7 @@ class IRExpr(VEXObject):
 
     __slots__ = []
 
-    tag: str | None = None
+    tag: str
     tag_int = 0  # set automatically at bottom of file
 
     def pp(self):
