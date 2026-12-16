@@ -61,6 +61,14 @@ def test_embedded():
     assert False, "Could not find matching IMark"
 
 
+def test_vexvalue_neg_pos():
+    irsb_c = pyvex.lifting.util.vex_helper.IRSBCustomizer(pyvex.IRSB.empty_block(pyvex.ARCH_X86, 0))
+    value = pyvex.lifting.util.VexValue(irsb_c, irsb_c.mkconst(5, Type.int_32), signed=True)
+    assert (+value).rdt is value.rdt
+    assert (-value).ty == Type.int_32
+    assert str(irsb_c.irsb.statements[0]) == "t0 = Sub32(0x00000000,0x00000005)"
+
+
 class Instruction_MSR(Instruction):
     bin_format = bin(0x8808F380)[2:].zfill(32)
     name = "MSR.W"

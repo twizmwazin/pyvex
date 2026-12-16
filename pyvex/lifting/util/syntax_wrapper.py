@@ -259,7 +259,7 @@ class VexValue:
         if not self._is_signed:
             raise Exception("Number is unsigned, cannot change sign!")
         else:
-            return self.rdt * -1
+            return (0 - self).rdt
 
     @checkparams()
     @vvifyresults
@@ -272,7 +272,7 @@ class VexValue:
     @checkparams()
     @vvifyresults
     def __pos__(self):
-        return self
+        return self.rdt
 
     @checkparams(rhstype=Type.int_8)
     @vvifyresults
