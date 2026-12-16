@@ -288,7 +288,7 @@ class VexValue:
         if not self._is_signed:
             raise Exception("Number is unsigned, cannot change sign!")
         else:
-            return (self * -1).rdt
+            return (0 - self).rdt
 
     @checkparams()
     @vvifyresults
