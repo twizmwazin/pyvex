@@ -43,7 +43,7 @@ class TypeMeta(type):
             width = int(match.group("size"))
             return vex_int_class(width).type
         else:
-            raise AttributeError(name)
+            return super().__getattribute__(name)
 
 
 class Type(metaclass=TypeMeta):
