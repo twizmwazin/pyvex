@@ -70,6 +70,18 @@ class Instruction(metaclass=abc.ABCMeta):
     data: dict[str, str]
     irsb_c: IRSBCustomizer
 
+    bin_format: str
+    """
+    Read the documentation of the class to understand what a bin format string is
+    """
+
+    name: str
+    """
+    Name of the instruction
+
+    Can be useful to name the instruction when there's an error related to it
+    """
+
     def __init__(self, bitstrm, arch, addr):
         """
         Create an instance of the instruction
@@ -82,24 +94,6 @@ class Instruction(metaclass=abc.ABCMeta):
         self.arch = arch
         self.bitwidth = len(self.bin_format)
         self.data = self.parse(bitstrm)
-
-    @property
-    @abc.abstractmethod
-    def bin_format(self) -> str:
-        """
-        Read the documentation of the class to understand what a bin format string is
-
-        :return: str bin format string
-        """
-
-    @property
-    @abc.abstractmethod
-    def name(self) -> str:
-        """
-        Name of the instruction
-
-        Can be useful to name the instruction when there's an error related to it
-        """
 
     def __call__(self, irsb_c, past_instructions, future_instructions):
         self.lift(irsb_c, past_instructions, future_instructions)
