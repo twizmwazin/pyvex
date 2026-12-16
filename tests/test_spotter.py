@@ -108,6 +108,14 @@ def test_tmrs():
     assert isinstance(b.statements[2], pyvex.stmt.Put)
 
 
+def test_vexvalue_set_bits():
+    irsb_c = pyvex.lifting.util.vex_helper.IRSBCustomizer(pyvex.IRSB.empty_block(pyvex.ARCH_X86, 0))
+    value = pyvex.lifting.util.VexValue.Constant(irsb_c, 0, Type.int_32)
+    idx = pyvex.lifting.util.VexValue.Constant(irsb_c, 4, Type.int_8)
+    bit = pyvex.lifting.util.VexValue.Constant(irsb_c, 1, Type.int_32)
+    assert value.set_bits([(idx, bit)]).ty == Type.int_32
+
+
 def test_tmsr():
     arch = pyvex.ARCH_ARM_LE
     inss = b"\x82\xf3\x08\x88"
