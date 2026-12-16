@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import copy
 import logging
-from collections.abc import Buffer, Iterator, Sequence
+from collections.abc import Buffer, Iterator
 from typing import ClassVar, cast
 
 from . import expr, stmt
@@ -27,7 +27,7 @@ from .stmt import (
 )
 from .types import Arch
 
-log: logging.Logger = logging.getLogger("pyvex.block")
+log = logging.getLogger("pyvex.block")
 
 
 class IRSB(VEXObject):
@@ -128,7 +128,7 @@ class IRSB(VEXObject):
         if max_bytes is None:
             max_bytes = num_bytes
         VEXObject.__init__(self)
-        self.addr: int = mem_addr
+        self.addr = mem_addr
         self.arch: Arch = arch
 
         self.statements: list[IRStmt] = []
@@ -141,9 +141,9 @@ class IRSB(VEXObject):
         self._exit_statements: tuple[tuple[int, int, Exit], ...] | None = None
         self.is_noop_block: bool = False
         self.uses_x87_stack: bool = False
-        self.default_exit_target: int | None = None
-        self.data_refs: Sequence[DataRef] | None = ()
-        self.const_vals: Sequence[ConstVal] | None = ()
+        self.default_exit_target = None
+        self.data_refs = ()
+        self.const_vals = ()
         self._instruction_addresses: tuple[int, ...] | None = ()
 
         if data is not None:
@@ -194,17 +194,8 @@ class IRSB(VEXObject):
         self._tyenv = v
 
     @property
-    def _statements_or_none(self) -> list[IRStmt] | None:
-        """
-        The statements, or None in a block that was lifted without them (``skip_stmts``).
-
-        The declared type of ``statements`` leaves the None out, for the sake of all the code that never skips them.
-        """
-        return self.statements
-
-    @property
     def has_statements(self) -> bool:
-        return bool(self._statements_or_none)
+        return bool(self.statements)
 
     @property
     def exit_statements(self) -> tuple[tuple[int, int, Exit], ...]:
@@ -353,7 +344,7 @@ class IRSB(VEXObject):
             assert self.tyenv.typecheck(), "Type environment contains invalid types"
 
             # statement assertions
-            last_imark: tuple[int, int] | None = None
+            last_imark = None
             for i, st in enumerate(statements):
                 assert isinstance(st, stmt.IRStmt), "Statement %d is not an IRStmt" % i
                 try:
@@ -407,10 +398,9 @@ class IRSB(VEXObject):
 
     @property
     def stmts_used(self) -> int:
-        statements = self._statements_or_none
-        if statements is None:
+        if not self.has_statements:
             return 0
-        return len(statements)
+        return len(self.statements)
 
     @property
     def offsIP(self) -> int:
@@ -437,11 +427,10 @@ class IRSB(VEXObject):
         The number of instructions in this block
         """
         if self._instructions is None:
-            statements = self._statements_or_none
-            if statements is None:
+            if not self.has_statements:
                 self._instructions = 0
             else:
-                self._instructions = len([s for s in statements if type(s) is stmt.IMark])
+                self._instructions = len([s for s in self.statements if type(s) is stmt.IMark])
         return self._instructions
 
     @property
@@ -450,11 +439,12 @@ class IRSB(VEXObject):
         Addresses of instructions in this block.
         """
         if self._instruction_addresses is None:
-            statements = self._statements_or_none
-            if statements is None:
+            if not self.has_statements:
                 self._instruction_addresses = ()
             else:
-                self._instruction_addresses = tuple((s.addr + s.delta) for s in statements if type(s) is stmt.IMark)
+                self._instruction_addresses = tuple(
+                    (s.addr + s.delta) for s in self.statements if type(s) is stmt.IMark
+                )
         return self._instruction_addresses
 
     @property
@@ -538,7 +528,7 @@ class IRSB(VEXObject):
         """
         sa: list[str] = []
         sa.append("IRSB {")
-        statements = self._statements_or_none
+        statements = cast("list[IRStmt] | None", self.statements)  # None if lifted with skip_stmts
         if statements is not None:
             sa.append("   %s" % self.tyenv)
         sa.append("")
@@ -583,7 +573,7 @@ class IRSB(VEXObject):
             self.statements = [stmt.IRStmt._from_c(c_stmt) for c_stmt in c_irsb.stmts]
             self.tyenv = IRTypeEnv._from_c(self.arch, c_irsb.tyenv)
         else:
-            self.statements = cast("list[IRStmt]", None)  # see _statements_or_none
+            self.statements = cast("list[IRStmt]", None)
             self.tyenv = None
 
         self.next = expr.IRExpr._from_c(c_irsb.next)
@@ -683,8 +673,8 @@ class IRTypeEnv(VEXObject):
 
     def __init__(self, arch: Arch, types: list[str] | None = None):
         VEXObject.__init__(self)
-        self.types: list[str] = [] if types is None else types
-        self.wordty: str = "Ity_I%d" % arch.bits
+        self.types = [] if types is None else types
+        self.wordty = "Ity_I%d" % arch.bits
 
     def __str__(self):
         return " ".join(("t%d:%s" % (i, t)) for i, t in enumerate(self.types))

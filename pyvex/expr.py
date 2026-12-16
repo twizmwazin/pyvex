@@ -13,7 +13,7 @@ from .native import pvc
 if TYPE_CHECKING:
     from .block import IRTypeEnv
 
-log: logging.Logger = logging.getLogger("pyvex.expr")
+log = logging.getLogger("pyvex.expr")
 
 
 class IRExpr(VEXObject):
@@ -77,7 +77,7 @@ class IRExpr(VEXObject):
         """
 
         for k in self.__slots__:
-            v: Any = getattr(self, k)
+            v = getattr(self, k)
             if isinstance(v, IRExpr) and v in replacements:
                 setattr(self, k, replacements.get(v))
             elif isinstance(v, list):
@@ -124,7 +124,7 @@ class Binder(IRExpr):
     tag = "Iex_Binder"
 
     def __init__(self, binder: int):
-        self.binder: int = binder
+        self.binder = binder
 
     def _pp_str(self) -> str:
         return "Binder"
@@ -179,9 +179,9 @@ class GetI(IRExpr):
     tag = "Iex_GetI"
 
     def __init__(self, descr: IRRegArray, ix: IRExpr, bias: int):
-        self.descr: IRRegArray = descr
-        self.ix: IRExpr = ix
-        self.bias: int = bias
+        self.descr = descr
+        self.ix = ix
+        self.bias = bias
 
     @property
     def description(self) -> IRRegArray:
@@ -260,11 +260,11 @@ class Get(IRExpr):
     tag = "Iex_Get"
 
     def __init__(self, offset: int, ty: str, ty_int: int | None = None):
-        self.offset: int = offset
+        self.offset = offset
         if ty_int is None:
             self.ty_int = get_int_from_enum(ty)
         else:
-            self.ty_int: int = ty_int
+            self.ty_int = ty_int
 
     @property
     def ty(self) -> str:
@@ -303,8 +303,8 @@ class Qop(IRExpr):
     tag = "Iex_Qop"
 
     def __init__(self, op: str, args: list[IRExpr]):
-        self.op: str = op
-        self.args: list[IRExpr] = args
+        self.op = op
+        self.args = args
 
     def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
@@ -368,8 +368,8 @@ class Triop(IRExpr):
     tag = "Iex_Triop"
 
     def __init__(self, op: str, args: list[IRExpr]):
-        self.op: str = op
-        self.args: list[IRExpr] = args
+        self.op = op
+        self.args = args
 
     def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
@@ -424,8 +424,8 @@ class Binop(IRExpr):
     tag = "Iex_Binop"
 
     def __init__(self, op: str | None, args: list[IRExpr], op_int: int | None = None):
-        self.op_int: int | None = op_int
-        self.args: list[IRExpr] = args
+        self.op_int = op_int
+        self.args = args
         self._op = op if op is not None else None
 
     def _pp_str(self) -> str:
@@ -483,8 +483,8 @@ class Unop(IRExpr):
     tag = "Iex_Unop"
 
     def __init__(self, op: str, args: list[IRExpr]):
-        self.op: str = op
-        self.args: list[IRExpr] = args
+        self.op = op
+        self.args = args
 
     def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
@@ -525,9 +525,9 @@ class Load(IRExpr):
     tag = "Iex_Load"
 
     def __init__(self, end: str, ty: str, addr: IRExpr):
-        self.end: str = end
-        self.ty: str = ty
-        self.addr: IRExpr = addr
+        self.end = end
+        self.ty = ty
+        self.addr = addr
 
     @property
     def endness(self) -> str:
@@ -595,7 +595,7 @@ class Const(IRExpr):
         return self.con.type
 
 
-_CONST_POOL: dict[type[IRConst], list[Const]] = {
+_CONST_POOL = {
     U8: [Const(U8(i)) for i in range(0, 1024)],
     U16: [Const(U16(i)) for i in range(0, 1024)],
     U32: [Const(U32(i)) for i in range(0, 1024)],
@@ -613,9 +613,9 @@ class ITE(IRExpr):
     tag = "Iex_ITE"
 
     def __init__(self, cond: IRExpr, iffalse: IRExpr, iftrue: IRExpr):
-        self.cond: IRExpr = cond
-        self.iffalse: IRExpr = iffalse
-        self.iftrue: IRExpr = iftrue
+        self.cond = cond
+        self.iffalse = iffalse
+        self.iftrue = iftrue
 
     def _pp_str(self) -> str:
         return f"ITE({self.cond},{self.iftrue},{self.iffalse})"
@@ -660,9 +660,9 @@ class CCall(IRExpr):
     tag = "Iex_CCall"
 
     def __init__(self, retty: str, cee: IRCallee, args: Iterable[IRExpr]):
-        self.retty: str = retty
-        self.cee: IRCallee = cee
-        self.args: tuple[IRExpr, ...] = tuple(args)
+        self.retty = retty
+        self.cee = cee
+        self.args = tuple(args)
 
     @property
     def ret_type(self) -> str:
@@ -735,14 +735,14 @@ def int_type_for_size(size: int) -> str:
 
 
 # precompiled regexes
-unop_signature_re: re.Pattern[str] = re.compile(r"Iop_(Not|Ctz|Clz)(?P<size>\d+)$")
-binop_signature_re: re.Pattern[str] = re.compile(r"Iop_(Add|Sub|Mul|Xor|Or|And|Div[SU]|Mod)(?P<size>\d+)$")
-shift_signature_re: re.Pattern[str] = re.compile(r"Iop_(Shl|Shr|Sar)(?P<size>\d+)$")
-cmp_signature_re_1: re.Pattern[str] = re.compile(r"Iop_Cmp(EQ|NE)(?P<size>\d+)$")
-cmp_signature_re_2: re.Pattern[str] = re.compile(r"Iop_Cmp(GT|GE|LT|LE)(?P<size>\d+)[SU]$")
-mull_signature_re: re.Pattern[str] = re.compile(r"Iop_Mull[SU](?P<size>\d+)$")
-half_signature_re: re.Pattern[str] = re.compile(r"Iop_DivMod[SU](?P<fullsize>\d+)to(?P<halfsize>\d+)$")
-cast_signature_re: re.Pattern[str] = re.compile(r"Iop_(?P<srcsize>\d+)(U|S|HI|HL)?to(?P<dstsize>\d+)")
+unop_signature_re = re.compile(r"Iop_(Not|Ctz|Clz)(?P<size>\d+)$")
+binop_signature_re = re.compile(r"Iop_(Add|Sub|Mul|Xor|Or|And|Div[SU]|Mod)(?P<size>\d+)$")
+shift_signature_re = re.compile(r"Iop_(Shl|Shr|Sar)(?P<size>\d+)$")
+cmp_signature_re_1 = re.compile(r"Iop_Cmp(EQ|NE)(?P<size>\d+)$")
+cmp_signature_re_2 = re.compile(r"Iop_Cmp(GT|GE|LT|LE)(?P<size>\d+)[SU]$")
+mull_signature_re = re.compile(r"Iop_Mull[SU](?P<size>\d+)$")
+half_signature_re = re.compile(r"Iop_DivMod[SU](?P<fullsize>\d+)to(?P<halfsize>\d+)$")
+cast_signature_re = re.compile(r"Iop_(?P<srcsize>\d+)(U|S|HI|HL)?to(?P<dstsize>\d+)")
 
 
 def unop_signature(op: str) -> OpSignature:
@@ -818,7 +818,7 @@ def cast_signature(op: str) -> OpSignature:
     return (dst_type, (src_type,))
 
 
-polymorphic_op_processors: list[Callable[[str], OpSignature]] = [
+polymorphic_op_processors = [
     unop_signature,
     binop_signature,
     shift_signature,

@@ -8,7 +8,7 @@ from pyvex.types import LibvexArch
 
 from .lift_function import Lifter
 
-log: logging.Logger = logging.getLogger("pyvex.lifting.libvex")
+log = logging.getLogger("pyvex.lifting.libvex")
 
 _libvex_lock = threading.Lock()
 

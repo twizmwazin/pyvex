@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from abc import ABC
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from .enums import VEXObject, get_enum_from_int
 from .errors import PyVEXError
@@ -18,7 +18,7 @@ class IRConst(VEXObject, ABC):
     size: ClassVar[int]
     tag: ClassVar[str]
     op_format: ClassVar[str]
-    _value: int
+    _value: Any  # a float in the F* classes, an int in the others
 
     def __init__(self, value: int):
         self._value = value
@@ -197,25 +197,7 @@ def vex_int_class(size: int) -> type[IRConst]:
         return VexInt
 
 
-class _FloatConst(IRConst):
-    """
-    A constant holding a float. ``IRConst.value`` is declared as an int, which is what nearly every constant holds;
-    these are the exception.
-    """
-
-    __slots__: list[str] = []
-
-    _value: float
-
-    def __init__(self, value: float):  # pylint: disable=super-init-not-called
-        self._value = value  # pyright: ignore[reportIncompatibleVariableOverride]
-
-    @property
-    def value(self) -> float:  # pyright: ignore[reportIncompatibleMethodOverride]
-        return self._value
-
-
-class F32(_FloatConst):
+class F32(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F32"
@@ -234,7 +216,7 @@ class F32(_FloatConst):
         return F32(c_const.Ico.F32)
 
 
-class F32i(_FloatConst):
+class F32i(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F32"
@@ -253,7 +235,7 @@ class F32i(_FloatConst):
         return F32i(c_const.Ico.F32)
 
 
-class F64(_FloatConst):
+class F64(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F64"
@@ -272,7 +254,7 @@ class F64(_FloatConst):
         return F64(c_const.Ico.F64)
 
 
-class F64i(_FloatConst):
+class F64i(IRConst):
     __slots__: list[str] = []
 
     type = "Ity_F64"
@@ -367,14 +349,14 @@ class V512(IRConst):
         return V512(real_const)
 
 
-predefined_types: list[type[IRConst]] = [U1, U8, U16, U32, U64, F32, F32i, F64, F64i, V128, V256, V512]
-predefined_types_map: dict[str, type[IRConst]] = {c.type: c for c in predefined_types}
-predefined_classes_map: dict[str, type[IRConst]] = {c.tag: c for c in predefined_types}
+predefined_types = [U1, U8, U16, U32, U64, F32, F32i, F64, F64i, V128, V256, V512]
+predefined_types_map = {c.type: c for c in predefined_types}
+predefined_classes_map = {c.tag: c for c in predefined_types}
 
 # precompiled regexes
-int_ty_re: re.Pattern[str] = re.compile(r"Ity_I\d+")
-int_tag_re: re.Pattern[str] = re.compile(r"Ico_U\d+")
-tag_size_re: re.Pattern[str] = re.compile(r"Ico_[UFV](?P<size>\d+)i?")
+int_ty_re = re.compile(r"Ity_I\d+")
+int_tag_re = re.compile(r"Ico_U\d+")
+tag_size_re = re.compile(r"Ico_[UFV](?P<size>\d+)i?")
 
 
 def is_int_ty(ty: str) -> bool:
@@ -394,8 +376,8 @@ def get_tag_size(tag: str) -> int:
     return int(m.group("size"))
 
 
-type_str_re: re.Pattern[str] = re.compile(r"Ity_[IFDV](?P<size>\d+)")
-type_tag_str_re: re.Pattern[str] = re.compile(r"[IFDV]?(?P<size>\d+)[SU]?")
+type_str_re = re.compile(r"Ity_[IFDV](?P<size>\d+)")
+type_tag_str_re = re.compile(r"[IFDV]?(?P<size>\d+)[SU]?")
 
 
 def get_type_size(ty: str) -> int:

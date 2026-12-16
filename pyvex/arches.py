@@ -1,5 +1,3 @@
-from typing import Any
-
 from ._register_info import REGISTER_OFFSETS
 from .enums import default_vex_archinfo, vex_endness_from_string
 from .native import pvc
@@ -19,7 +17,7 @@ class PyvexArch:
         self.byte_width = 8
         self.register_list: list[Register] = []
         self.registers: dict[str, tuple[int, int]] = {}
-        self.vex_arch: str = {
+        self.vex_arch = {
             "X86": "VexArchX86",
             "AMD64": "VexArchAMD64",
             "ARM": "VexArchARM",
@@ -32,7 +30,7 @@ class PyvexArch:
             "MIPSN32": "VexArchMIPS64",
             "RISCV64": "VexArchRISCV64",
         }[name]
-        self.ip_offset: int = pvc.guest_offsets[
+        self.ip_offset = pvc.guest_offsets[
             (
                 self.vex_name_small,
                 {
@@ -50,7 +48,7 @@ class PyvexArch:
                 }[name],
             )
         ]
-        self.vex_archinfo: dict[str, Any] = default_vex_archinfo()
+        self.vex_archinfo = default_vex_archinfo()
         if memory_endness == "Iend_BE":
             self.vex_archinfo["endness"] = vex_endness_from_string("VexEndnessBE")
 

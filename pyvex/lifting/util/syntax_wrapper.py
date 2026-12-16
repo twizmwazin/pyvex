@@ -55,7 +55,7 @@ def checkparams(rhstype: str | None = None) -> _CheckParams:
 def vvifyresults(f: Callable[Concatenate[VexValue, _P], Rdt]) -> Callable[Concatenate[VexValue, _P], VexValue]:
     @functools.wraps(f)
     def decor(self: VexValue, *args: _P.args, **kwargs: _P.kwargs) -> VexValue:
-        returned: object = f(self, *args, **kwargs)
+        returned = f(self, *args, **kwargs)
         assert isinstance(returned, RdTmp) or isinstance(returned, Const)
         return VexValue(self.irsb_c, returned)
 
@@ -65,9 +65,9 @@ def vvifyresults(f: Callable[Concatenate[VexValue, _P], Rdt]) -> Callable[Concat
 class VexValue:
     def __init__(self, irsb_c: IRSBCustomizer, rdt: Rdt, signed: bool = False):
         self.irsb_c = irsb_c
-        self.ty: str = self.irsb_c.get_type(rdt)
+        self.ty = self.irsb_c.get_type(rdt)
         self.rdt = rdt
-        self.width: int = get_type_size(self.ty)
+        self.width = get_type_size(self.ty)
         self._is_signed = signed
 
     @property

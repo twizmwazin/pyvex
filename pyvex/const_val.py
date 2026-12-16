@@ -19,9 +19,9 @@ class ConstVal:
     )
 
     def __init__(self, tmp: int, value: int, stmt_idx: int):
-        self.tmp: int = tmp
-        self.value: int = value
-        self.stmt_idx: int = stmt_idx
+        self.tmp = tmp
+        self.value = value
+        self.stmt_idx = stmt_idx
 
     def __repr__(self):
         return f"<ConstVal {self.tmp} = {self.value:#x} @ {self.stmt_idx}>"

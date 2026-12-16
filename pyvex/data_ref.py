@@ -33,11 +33,11 @@ class DataRef:
     __slots__ = ("data_addr", "data_size", "data_type", "stmt_idx", "ins_addr")
 
     def __init__(self, data_addr: int, data_size: int, data_type: int, stmt_idx: int, ins_addr: int):
-        self.data_addr: int = data_addr
-        self.data_size: int = data_size
-        self.data_type: int = data_type
-        self.stmt_idx: int = stmt_idx
-        self.ins_addr: int = ins_addr
+        self.data_addr = data_addr
+        self.data_size = data_size
+        self.data_type = data_type
+        self.stmt_idx = stmt_idx
+        self.ins_addr = ins_addr
 
     @property
     def data_type_str(self) -> str:

@@ -11,7 +11,7 @@ else:
         import hashlib as md5lib
 
 
-md5_unpacker: struct.Struct = struct.Struct("4I")
+md5_unpacker = struct.Struct("4I")
 
 
 def stable_hash(t: tuple[Any, ...]) -> int:

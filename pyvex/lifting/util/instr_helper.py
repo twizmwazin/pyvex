@@ -108,7 +108,7 @@ class Instruction(metaclass=abc.ABCMeta):
         """
         self.addr = addr
         self.arch = arch
-        self.bitwidth: int = len(self.bin_format)
+        self.bitwidth = len(self.bin_format)
         self.data = self.parse(bitstrm)
 
     def __call__(
