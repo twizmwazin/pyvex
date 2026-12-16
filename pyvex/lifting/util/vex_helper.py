@@ -262,7 +262,7 @@ class IRSBCustomizer:
 
     def get_msb(self, tmp, ty):
         width = get_type_size(ty)
-        return self.get_bit(tmp, width - 1)
+        return self.get_bit(tmp, self.mkconst(width - 1, Type.int_8))
 
     def get_bit(self, rdt, idx):
         shifted = self.op_shr(rdt, idx)

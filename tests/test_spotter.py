@@ -43,6 +43,12 @@ def test_basic():
     assert str(b).strip() == basic_goal.strip()
 
 
+def test_get_msb():
+    irsb_c = pyvex.lifting.util.vex_helper.IRSBCustomizer(pyvex.IRSB.empty_block(pyvex.ARCH_X86, 0))
+    irsb_c.get_msb(irsb_c.mkconst(1, Type.int_32), Type.int_32)
+    assert str(irsb_c.irsb.statements[0]) == "t0 = Shr32(0x00000001,0x1f)"
+
+
 def test_embedded():
     b = pyvex.block.IRSB(b"\x50" * 3 + b"\x0f\xff" + b"\x50" * 6, 1, pyvex.ARCH_X86)
     for i, stmt in enumerate(b.statements):
