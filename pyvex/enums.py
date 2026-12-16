@@ -13,7 +13,7 @@ class VEXObject:
 
     __slots__: list[str] = []
 
-    def __eq__(self, other: object) -> bool:
+    def __eq__(self, other: object):
         if not isinstance(other, type(self)):
             return False
         # compare values in slots
@@ -22,7 +22,7 @@ class VEXObject:
                 return False
         return True
 
-    def __hash__(self) -> int:
+    def __hash__(self):
         values: list[Any] = [getattr(self, slot) for slot in self.__slots__]
         for i, lst_val in enumerate(values):
             if isinstance(lst_val, list):
@@ -43,7 +43,7 @@ class IRCallee(VEXObject):
         self.name: str = name
         self.mcx_mask: int = mcx_mask
 
-    def __str__(self) -> str:
+    def __str__(self):
         return str(self.name)
 
     @staticmethod
@@ -73,7 +73,7 @@ class IRRegArray(VEXObject):
         self.elemTy: str = elemTy
         self.nElems: int = nElems
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%s:%sx%d" % (self.base, self.elemTy[4:], self.nElems)
 
     @staticmethod

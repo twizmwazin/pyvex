@@ -41,12 +41,12 @@ class IRConst(VEXObject, ABC):
 
     _translate = _from_c
 
-    def __eq__(self, other: object) -> bool:
+    def __eq__(self, other: object):
         if not isinstance(other, type(self)):
             return False
         return self._value == other._value
 
-    def __hash__(self) -> int:
+    def __hash__(self):
         return hash((type(self), self._value))
 
 
@@ -61,7 +61,7 @@ class U1(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%d" % self.value
 
     @staticmethod
@@ -80,7 +80,7 @@ class U8(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "0x%02x" % self.value
 
     @staticmethod
@@ -102,7 +102,7 @@ class U16(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "0x%04x" % self.value
 
     @staticmethod
@@ -129,7 +129,7 @@ class U32(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "0x%08x" % self.value
 
     @staticmethod
@@ -156,7 +156,7 @@ class U64(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "0x%016x" % self.value
 
     @staticmethod
@@ -188,7 +188,7 @@ def vex_int_class(size: int) -> type[IRConst]:
             def __init__(self, value: int):
                 IRConst.__init__(self, value)
 
-            def __str__(self) -> str:
+            def __str__(self):
                 return f"(0x{self.value:x} :: {self.type})"
 
         VexInt.__name__ = "U%d" % size
@@ -226,7 +226,7 @@ class F32(_FloatConst):
     def __init__(self, value: float):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%f" % self.value
 
     @staticmethod
@@ -245,7 +245,7 @@ class F32i(_FloatConst):
     def __init__(self, value: float):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%f" % self.value
 
     @staticmethod
@@ -264,7 +264,7 @@ class F64(_FloatConst):
     def __init__(self, value: float):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%f" % self.value
 
     @staticmethod
@@ -283,7 +283,7 @@ class F64i(_FloatConst):
     def __init__(self, value: float):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%f" % self.value
 
     @staticmethod
@@ -302,7 +302,7 @@ class V128(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%x" % self.value
 
     # vex doesn't store a full 128 bit constant, instead it stores 1 bit per 8 bits of data
@@ -328,7 +328,7 @@ class V256(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%x" % self.value
 
     # see above
@@ -353,7 +353,7 @@ class V512(IRConst):
     def __init__(self, value: int):
         self._value = value
 
-    def __str__(self) -> str:
+    def __str__(self):
         return "%x" % self.value
 
     # see above

@@ -113,7 +113,7 @@ class Instruction(metaclass=abc.ABCMeta):
 
     def __call__(
         self, irsb_c: IRSBCustomizer, past_instructions: list[Instruction], future_instructions: list[Instruction]
-    ) -> None:
+    ):
         self.lift(irsb_c, past_instructions, future_instructions)
 
     def mark_instruction_start(self) -> None:

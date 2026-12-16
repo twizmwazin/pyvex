@@ -46,7 +46,7 @@ class DataRef:
         """
         return data_ref_type_str(self.data_type)
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return "<DataRef accessing %#x %s:%d at %#x:%d>" % (
             self.data_addr,
             data_ref_type_str(self.data_type),

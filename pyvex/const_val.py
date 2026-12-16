@@ -23,7 +23,7 @@ class ConstVal:
         self.value: int = value
         self.stmt_idx: int = stmt_idx
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return f"<ConstVal {self.tmp} = {self.value:#x} @ {self.stmt_idx}>"
 
     @classmethod

@@ -316,13 +316,13 @@ class IRSB(VEXObject):
         """
         print(self._pp_str())
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return f"IRSB <0x{self.size:x} bytes, {self.instructions} ins., {str(self.arch)}> at 0x{self.addr:x}"
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self._pp_str()
 
-    def __eq__(self, other: object) -> bool:
+    def __eq__(self, other: object):
         return (
             isinstance(other, IRSB)
             and self.addr == other.addr
@@ -332,7 +332,7 @@ class IRSB(VEXObject):
             and self.jumpkind == other.jumpkind
         )
 
-    def __hash__(self) -> int:
+    def __hash__(self):
         return hash((IRSB, self.addr, self.arch.name, tuple(self.statements), self.next, self.jumpkind))
 
     def typecheck(self) -> bool:
@@ -686,7 +686,7 @@ class IRTypeEnv(VEXObject):
         self.types: list[str] = [] if types is None else types
         self.wordty: str = "Ity_I%d" % arch.bits
 
-    def __str__(self) -> str:
+    def __str__(self):
         return " ".join(("t%d:%s" % (i, t)) for i, t in enumerate(self.types))
 
     def lookup(self, tmp: int) -> str:

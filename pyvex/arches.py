@@ -54,7 +54,7 @@ class PyvexArch:
         if memory_endness == "Iend_BE":
             self.vex_archinfo["endness"] = vex_endness_from_string("VexEndnessBE")
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return f"<PyvexArch {self.name}>"
 
     @property

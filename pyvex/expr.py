@@ -29,7 +29,7 @@ class IRExpr(VEXObject):
     def pp(self) -> None:
         print(str(self))
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self._pp_str()
 
     def _pp_str(self) -> str:
@@ -243,7 +243,7 @@ class RdTmp(IRExpr):
     def result_type(self, tyenv: IRTypeEnv) -> str:
         return tyenv.lookup(self.tmp)
 
-    def __hash__(self) -> int:
+    def __hash__(self):
         return 133700 + self._tmp
 
 
@@ -289,7 +289,7 @@ class Get(IRExpr):
     def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.ty
 
-    def __hash__(self) -> int:
+    def __hash__(self):
         return (self.offset << 8) | self.ty_int
 
 

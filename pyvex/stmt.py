@@ -92,7 +92,7 @@ class IRStmt(VEXObject):
                 if replaced:
                     setattr(self, k, tuple(_lst))
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self.pp_str(None, None, None)
 
     def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:

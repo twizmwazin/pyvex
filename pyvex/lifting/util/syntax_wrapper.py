@@ -108,7 +108,7 @@ class VexValue:
     @overload
     def __getitem__(self, idx: slice) -> list[VexValue]: ...
 
-    def __getitem__(self, idx: int | slice) -> VexValue | list[VexValue]:
+    def __getitem__(self, idx: int | slice):
         def getb(i: Rdt) -> VexValue:
             return VexValue(self.irsb_c, self.irsb_c.get_bit(self.rdt, i))
 
@@ -121,7 +121,7 @@ class VexValue:
         else:
             return [getb(makeconstant(i)) for i in range(*idx.indices(self.width))]
 
-    def __setitem__(self, idx: VexValue | int, bval: VexValue | int) -> None:
+    def __setitem__(self, idx: VexValue | int, bval: VexValue | int):
         setted = self.set_bit(idx, bval)
         self.__init__(setted.irsb_c, setted.rdt)
 
@@ -153,40 +153,40 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __add__(self, right: VexValue) -> Rdt:
+    def __add__(self, right: VexValue):
         return self.irsb_c.op_add(self.rdt, right.rdt)
 
     @checkparams()
-    def __radd__(self, left: VexValue) -> VexValue:
+    def __radd__(self, left: VexValue):
         return self + left
 
     @checkparams()
     @vvifyresults
-    def __sub__(self, right: VexValue) -> Rdt:
+    def __sub__(self, right: VexValue):
         return self.irsb_c.op_sub(self.rdt, right.rdt)
 
     @checkparams()
-    def __rsub__(self, left: VexValue) -> VexValue:
+    def __rsub__(self, left: VexValue):
         return left - self
 
     @checkparams()
     @vvifyresults
-    def __div__(self, right: VexValue) -> Rdt:
+    def __div__(self, right: VexValue):
         if self._is_signed:
             return self.irsb_c.op_sdiv(self.rdt, right.rdt)
         else:
             return self.irsb_c.op_udiv(self.rdt, right.rdt)
 
     @checkparams()
-    def __rdiv__(self, left: VexValue) -> VexValue:
+    def __rdiv__(self, left: VexValue):
         return left // self
 
     @checkparams()
-    def __floordiv__(self, right: VexValue) -> VexValue:  # Note: nonprimitive
+    def __floordiv__(self, right: VexValue):  # Note: nonprimitive
         return self.__div__(right)
 
     @checkparams()
-    def __rfloordiv__(self, left: VexValue) -> VexValue:
+    def __rfloordiv__(self, left: VexValue):
         return left // self
 
     @checkparams()
@@ -199,31 +199,31 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __and__(self, right: VexValue) -> Rdt:
+    def __and__(self, right: VexValue):
         return self.irsb_c.op_and(self.rdt, right.rdt)
 
     @checkparams()
-    def __rand__(self, left: VexValue) -> VexValue:
+    def __rand__(self, left: VexValue):
         return left & self
 
     @checkparams()
     @vvifyresults
-    def __eq__(self, right: VexValue) -> Rdt:  # pyright: ignore[reportIncompatibleMethodOverride]
+    def __eq__(self, right: VexValue):  # pyright: ignore[reportIncompatibleMethodOverride]
         return self.irsb_c.op_cmp_eq(self.rdt, right.rdt)
 
     @checkparams()
     @vvifyresults
-    def __ne__(self, other: VexValue) -> Rdt:  # pyright: ignore[reportIncompatibleMethodOverride]
+    def __ne__(self, other: VexValue):  # pyright: ignore[reportIncompatibleMethodOverride]
         return self.irsb_c.op_cmp_ne(self.rdt, other.rdt)
 
     @checkparams()
     @vvifyresults
-    def __invert__(self) -> Rdt:
+    def __invert__(self):
         return self.irsb_c.op_not(self.rdt)
 
     @checkparams()
     @vvifyresults
-    def __le__(self, right: VexValue) -> Rdt:
+    def __le__(self, right: VexValue):
         if self._is_signed:
             return self.irsb_c.op_cmp_sle(self.rdt, right.rdt)
         else:
@@ -231,7 +231,7 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __gt__(self, other: VexValue) -> Rdt:
+    def __gt__(self, other: VexValue):
         if self._is_signed:
             return self.irsb_c.op_cmp_sgt(self.rdt, other.rdt)
         else:
@@ -239,7 +239,7 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __ge__(self, right: VexValue) -> Rdt:
+    def __ge__(self, right: VexValue):
         if self._is_signed:
             return self.irsb_c.op_cmp_sge(self.rdt, right.rdt)
         else:
@@ -247,7 +247,7 @@ class VexValue:
 
     @checkparams(rhstype=Type.int_8)
     @vvifyresults
-    def __lshift__(self, right: VexValue) -> Rdt:  # TODO put better type inference in irsb_c so we can have rlshift
+    def __lshift__(self, right: VexValue):  # TODO put better type inference in irsb_c so we can have rlshift
         """
         logical shift left
         """
@@ -255,7 +255,7 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __lt__(self, right: VexValue) -> Rdt:
+    def __lt__(self, right: VexValue):
         if self._is_signed:
             return self.irsb_c.op_cmp_slt(self.rdt, right.rdt)
         else:
@@ -263,28 +263,28 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __mod__(self, right: VexValue) -> Rdt:  # Note: nonprimitive
+    def __mod__(self, right: VexValue):  # Note: nonprimitive
         return self.irsb_c.op_mod(self.rdt, right.rdt)
 
     @checkparams()
-    def __rmod__(self, left: VexValue) -> VexValue:
+    def __rmod__(self, left: VexValue):
         return left % self
 
     @checkparams()
     @vvifyresults
-    def __mul__(self, right: VexValue) -> Rdt:
+    def __mul__(self, right: VexValue):
         if self._is_signed:
             return self.irsb_c.op_smul(self.rdt, right.rdt)
         else:
             return self.irsb_c.op_umul(self.rdt, right.rdt)
 
     @checkparams()
-    def __rmul__(self, left: VexValue) -> VexValue:
+    def __rmul__(self, left: VexValue):
         return left * self
 
     @checkparams()
     @vvifyresults
-    def __neg__(self) -> Rdt:  # Note: nonprimitive
+    def __neg__(self):  # Note: nonprimitive
         if not self._is_signed:
             raise Exception("Number is unsigned, cannot change sign!")
         else:
@@ -292,39 +292,39 @@ class VexValue:
 
     @checkparams()
     @vvifyresults
-    def __or__(self, right: VexValue) -> Rdt:
+    def __or__(self, right: VexValue):
         return self.irsb_c.op_or(self.rdt, right.rdt)
 
-    def __ror__(self, left: VexValue | int) -> VexValue:
+    def __ror__(self, left: VexValue | int):
         return self | left
 
     @checkparams()
     @vvifyresults
-    def __pos__(self) -> Rdt:
+    def __pos__(self):
         return self.rdt
 
     @checkparams(rhstype=Type.int_8)
     @vvifyresults
-    def __rshift__(self, right: VexValue) -> Rdt:
+    def __rshift__(self, right: VexValue):
         """
         logical shift right
         """
         return self.irsb_c.op_shr(self.rdt, right.rdt)
 
     @checkparams()
-    def __rlshift__(self, left: VexValue) -> VexValue:
+    def __rlshift__(self, left: VexValue):
         return left << self
 
     @checkparams()
-    def __rrshift__(self, left: VexValue) -> VexValue:
+    def __rrshift__(self, left: VexValue):
         return left >> self
 
     @checkparams()
     @vvifyresults
-    def __xor__(self, right: VexValue) -> Rdt:
+    def __xor__(self, right: VexValue):
         return self.irsb_c.op_xor(self.rdt, right.rdt)
 
-    def __rxor__(self, left: VexValue | int) -> VexValue:
+    def __rxor__(self, left: VexValue | int):
         return self ^ left
 
     @classmethod
