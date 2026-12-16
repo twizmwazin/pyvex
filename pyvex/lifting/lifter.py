@@ -117,7 +117,7 @@ class Lifter:
         self._lift()
         return self.irsb
 
-    def _lift(self):
+    def _lift(self) -> None:
         """
         Lifts the data using the information passed into _lift. Should be overridden in child classes.
 

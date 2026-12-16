@@ -52,7 +52,7 @@ class LibVEXLifter(Lifter):
         log_bytes = pvc.get_log()
         return log_bytes.decode() if log_bytes is not None else None
 
-    def _lift(self):
+    def _lift(self) -> None:
         if TYPE_CHECKING:
             assert isinstance(self.irsb.arch, LibvexArch)
         vex_archinfo = self.vex_archinfo if self.vex_archinfo is not None else self.irsb.arch.vex_archinfo

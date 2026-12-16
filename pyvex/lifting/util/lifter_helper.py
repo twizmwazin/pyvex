@@ -103,7 +103,7 @@ class GymratLifter(Lifter):
             log.exception(f"Error decoding block at offset {bytepos:#x} (address {addr:#x}):")
             raise
 
-    def _lift(self):
+    def _lift(self) -> None:
         self.thedata = (
             self.data[: self.max_bytes]
             if isinstance(self.data, (bytes, bytearray, memoryview))
@@ -135,7 +135,6 @@ class GymratLifter(Lifter):
         log.debug(str(self.irsb))
         if self.dump_irsb:
             self.irsb.pp()
-        return self.irsb
 
     def pp_disas(self):
         disasstr = ""
