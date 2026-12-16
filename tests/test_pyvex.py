@@ -317,9 +317,11 @@ class TestPyvex(unittest.TestCase):
 
     def test_irstmt_dirty(self):
         args = [pyvex.IRExpr.RdTmp.get_instance(i) for i in range(10)]
-        m = pyvex.IRStmt.Dirty("test_dirty", pyvex.IRConst.U8(1), args, 15, "Ifx_None", 0, 1, 0)
-        assert m.cee == "test_dirty"
-        assert isinstance(m.guard, pyvex.IRConst.U8)
+        callee = pyvex.IRCallee(0, "test_dirty", 0xFFFF)
+        guard = pyvex.IRExpr.Const(pyvex.IRConst.U1(1))
+        m = pyvex.IRStmt.Dirty(callee, guard, args, 15, "Ifx_None", None, 1, 0)
+        assert m.cee.name == "test_dirty"
+        assert m.guard is guard
         assert m.tmp == 15
         assert m.mFx == "Ifx_None"
         assert m.nFxState == 0
@@ -523,8 +525,10 @@ class TestPyvex(unittest.TestCase):
         for n, a in enumerate(m.args):
             assert a.tmp == args[n].tmp
 
-        m = pyvex.IRExpr.CCall(callee, "Ity_I64", ())
+        m = pyvex.IRExpr.CCall("Ity_I64", callee, ())
         assert len(m.args) == 0
+        assert m.ret_type == "Ity_I64"
+        assert m.callee is callee
 
 
 if __name__ == "__main__":
