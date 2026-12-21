@@ -203,7 +203,7 @@ using IntTuple = nb::typed<nb::tuple, int, nb::ellipsis>;
 void bind_functions(nb::module_ &m) {
     // The signatures are for the type stub.
     m.def("vex_lift", &lift, REF,
-          nb::sig("def vex_lift(guest: int, archinfo: dict[str, typing.Any], data: collections.abc.Buffer, "
+          nb::sig("def vex_lift(guest: int, archinfo: collections.abc.Mapping[str, object], data: collections.abc.Buffer, "
                   "bytes_offset: int, insn_addr: int, max_insns: int, max_bytes: int, opt_level: int, "
                   "traceflags: int, allow_arch_optimizations: int, strict_block_end: int, collect_data_refs: int, "
                   "load_from_ro_regions: int, const_prop: int, px_control: int, /) -> VEXLiftResult | None"));

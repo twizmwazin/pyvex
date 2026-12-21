@@ -1,6 +1,5 @@
-from typing import Any
-
 from .native import pvc
+from .types import VexArchInfo
 from .utils import stable_hash
 
 
@@ -185,7 +184,7 @@ def vex_endness_from_string(endness_str):
     return getattr(pvc, endness_str)
 
 
-def default_vex_archinfo() -> dict[str, Any]:
+def default_vex_archinfo() -> VexArchInfo:
     return {
         "hwcaps": 0,
         "endness": vex_endness_from_string("VexEndnessLE"),
