@@ -100,7 +100,6 @@ class VexValue:
     def set_bit(self, idx, bval):
         return self.irsb_c.set_bit(self.rdt, idx.rdt, bval.rdt)
 
-    @checkparams()
     @vvifyresults
     def set_bits(self, idxsandvals):
         return self.irsb_c.set_bits(self.rdt, [(i.cast_to(Type.int_8).rdt, b.rdt) for i, b in idxsandvals])
@@ -259,7 +258,7 @@ class VexValue:
         if not self._is_signed:
             raise Exception("Number is unsigned, cannot change sign!")
         else:
-            return self.rdt * -1
+            return (0 - self).rdt
 
     @checkparams()
     @vvifyresults
@@ -272,7 +271,7 @@ class VexValue:
     @checkparams()
     @vvifyresults
     def __pos__(self):
-        return self
+        return self.rdt
 
     @checkparams(rhstype=Type.int_8)
     @vvifyresults
