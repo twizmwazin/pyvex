@@ -219,15 +219,11 @@ def lift(
             )
 
         next_addr = addr + final_irsb.size
-        if max_bytes is not None:
-            max_bytes -= final_irsb.size
-        if isinstance(data, (bytes, bytearray, memoryview)):
-            data_left = data[final_irsb.size :]
-        else:
-            data_left = data + final_irsb.size
+        max_bytes -= final_irsb.size
+        data_left = py_data[final_irsb.size :]
         if max_inst is not None:
             max_inst -= final_irsb.instructions
-        if (max_bytes is None or max_bytes > 0) and (max_inst is None or max_inst > 0) and data_left:
+        if max_bytes > 0 and (max_inst is None or max_inst > 0) and data_left:
             more_irsb = lift(
                 data_left,
                 next_addr,
@@ -292,7 +288,7 @@ def lift(
     return final_irsb
 
 
-def register(lifter, arch_name):
+def register(lifter: type[Lifter] | type[Postprocessor], arch_name: str) -> None:
     """
     Registers a Lifter or Postprocessor to be used by pyvex. Lifters are are given priority based on the order
     in which they are registered. Postprocessors will be run in registration order.
