@@ -1,11 +1,12 @@
 import logging
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import bitstring
 
 from pyvex.const import vex_int_class
 from pyvex.errors import LiftingException
 from pyvex.lifting.lifter import Lifter
+from pyvex.types import Arch
 
 from .vex_helper import IRSBCustomizer, JumpKind
 
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-def is_empty(bitstrm):
+def is_empty(bitstrm: bitstring.ConstBitStream) -> bool:
     try:
         bitstrm.peek(1)
         return False
@@ -48,17 +49,23 @@ class GymratLifter(Lifter):
     REQUIRE_DATA_PY = True
     instrs: list[type["Instruction"]]
 
-    def __init__(self, arch, addr):
+    bitstrm: bitstring.ConstBitStream | None
+    errors: str | None
+    thedata: bytes | bytearray | memoryview | None
+    disassembly: list[tuple[int, str, list[str]]] | None
+
+    def __init__(self, arch: Arch, addr: int):
         super().__init__(arch, addr)
         self.bitstrm = None
         self.errors = None
         self.thedata = None
         self.disassembly = None
 
-    def create_bitstrm(self):
+    def create_bitstrm(self) -> None:
         self.bitstrm = bitstring.ConstBitStream(bytes=self.thedata)
 
-    def _decode_next_instruction(self, addr):
+    def _decode_next_instruction(self, addr: int) -> "Instruction | None":
+        assert self.bitstrm is not None
         # Try every instruction until one works
         for possible_instr in self.instrs:
             try:
@@ -79,23 +86,26 @@ class GymratLifter(Lifter):
         log.debug(errorstr)
         log.debug("Address: %#08x" % addr)
 
-    def decode(self):
+    def decode(self) -> list["Instruction"]:
+        addr = self.irsb.addr
+        bytepos = 0
         try:
             self.create_bitstrm()
+            bitstrm = self.bitstrm
+            assert bitstrm is not None
             count = 0
-            disas = []
-            addr = self.irsb.addr
+            disas: list[Instruction] = []
             log.debug("Starting block at address: " + hex(addr))
-            bytepos = self.bitstrm.bytepos
+            bytepos = bitstrm.bytepos
 
-            while not is_empty(self.bitstrm):
+            while not is_empty(bitstrm):
                 instr = self._decode_next_instruction(addr)
                 if not instr:
                     break
                 disas.append(instr)
                 log.debug("Matched " + instr.name)
-                addr += self.bitstrm.bytepos - bytepos
-                bytepos = self.bitstrm.bytepos
+                addr += bitstrm.bytepos - bytepos
+                bytepos = bitstrm.bytepos
                 count += 1
             return disas
         except Exception as e:
@@ -103,12 +113,13 @@ class GymratLifter(Lifter):
             log.exception(f"Error decoding block at offset {bytepos:#x} (address {addr:#x}):")
             raise
 
-    def _lift(self):
-        self.thedata = (
-            self.data[: self.max_bytes]
-            if isinstance(self.data, (bytes, bytearray, memoryview))
-            else self.data[: self.max_bytes].encode()
-        )
+    def _lift(self) -> None:
+        data = self.data
+        if isinstance(data, (bytes, bytearray, memoryview)):
+            self.thedata = data[: self.max_bytes]
+        else:
+            # Anything else is taken to be a str, whatever the declared type of data says
+            self.thedata = cast("Any", data)[: self.max_bytes].encode()
         log.debug(repr(self.thedata))
         instructions = self.decode()
 
@@ -135,9 +146,8 @@ class GymratLifter(Lifter):
         log.debug(str(self.irsb))
         if self.dump_irsb:
             self.irsb.pp()
-        return self.irsb
 
-    def pp_disas(self):
+    def pp_disas(self) -> None:
         disasstr = ""
         insts = self.disassemble()
         for addr, name, args in insts:
@@ -145,10 +155,11 @@ class GymratLifter(Lifter):
             disasstr += f"{addr:#08x}:\t{name} {args_str}\n"
         print(disasstr)
 
-    def error(self):
+    def error(self) -> str | None:
         return self.errors
 
-    def disassemble(self):
+    def disassemble(self) -> list[tuple[int, str, list[str]]]:
         if self.disassembly is None:
             self.lift(self.data, disasm=True)
+        assert self.disassembly is not None
         return self.disassembly
