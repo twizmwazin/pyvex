@@ -33,6 +33,22 @@ jobs:
       - name: Run tests
         run: uv run pytest tests
 
+  typecheck:
+    name: Type check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          submodules: 'recursive'
+      - name: Setup uv
+        uses: astral-sh/setup-uv@445689ea25e0de0a23313031f5fe577c74ae45a1 # v6
+      # Building the project generates the stub for the extension module
+      - name: Sync dependencies
+        run: uv sync -p 3.12
+      - name: Run pyright
+        run: uv run pyright
+
   pyodide:
     name: Test (Pyodide)
     runs-on: ubuntu-24.04
