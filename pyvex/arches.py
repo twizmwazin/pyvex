@@ -52,14 +52,14 @@ class PyvexArch:
         if memory_endness == "Iend_BE":
             self.vex_archinfo["endness"] = vex_endness_from_string("VexEndnessBE")
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<PyvexArch {self.name}>"
 
     @property
-    def vex_name_small(self):
+    def vex_name_small(self) -> str:
         return self.vex_arch[7:].lower()
 
-    def translate_register_name(self, offset, size=None):  # pylint: disable=unused-argument
+    def translate_register_name(self, offset: int, size: int | None = None) -> str:  # pylint: disable=unused-argument
         for (arch, reg), offset2 in pvc.guest_offsets.items():
             if arch == self.vex_name_small and offset2 == offset:
                 return reg
