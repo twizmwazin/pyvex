@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator
-from typing import TYPE_CHECKING
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any, cast
 
 from . import expr
 from .const import IRConst
@@ -13,6 +13,7 @@ from .native import pvc
 
 if TYPE_CHECKING:
     from .block import IRTypeEnv
+    from .types import Arch
 
 log = logging.getLogger("pyvex.stmt")
 
@@ -27,13 +28,13 @@ class IRStmt(VEXObject):
 
     __slots__ = []
 
-    def pp(self):
+    def pp(self) -> None:
         print(str(self))
 
     @property
-    def child_expressions(self) -> Iterator[IRExpr]:
+    def child_expressions(self) -> Iterable[IRExpr]:
         for k in self.__slots__:
-            v = getattr(self, k)
+            v: Any = getattr(self, k)
             if isinstance(v, IRExpr):
                 # return itself
                 yield v
@@ -42,18 +43,15 @@ class IRStmt(VEXObject):
 
     # ???
     @property
-    def expressions(self):
+    def expressions(self) -> Iterable[IRExpr]:
         return self.child_expressions
 
     @property
-    def constants(self):
-        return sum((e.constants for e in self.expressions), [])
+    def constants(self) -> list[IRConst]:
+        return sum((e.constants for e in self.expressions), list[IRConst]())
 
     @staticmethod
-    def _from_c(c_stmt):
-        if c_stmt is None:
-            return None
-
+    def _from_c(c_stmt: pvc.IRStmt) -> IRStmt:
         try:
             stmt_class = enum_to_stmt_class(c_stmt.tag)
         except KeyError:
@@ -63,7 +61,7 @@ class IRStmt(VEXObject):
     def typecheck(self, tyenv: IRTypeEnv) -> bool:  # pylint: disable=unused-argument,no-self-use
         return True
 
-    def replace_expression(self, replacements):
+    def replace_expression(self, replacements: dict[IRExpr, IRExpr]) -> None:
         """
         Replace child expressions in-place.
 
@@ -72,16 +70,16 @@ class IRStmt(VEXObject):
         """
 
         for k in self.__slots__:
-            v = getattr(self, k)
+            v: Any = getattr(self, k)
             if isinstance(v, IRExpr) and v in replacements:
                 setattr(self, k, replacements.get(v))
             elif isinstance(v, IRExpr):
                 v.replace_expression(replacements)
             elif type(v) is tuple:
                 # Rebuild the tuple
-                _lst = []
+                _lst: list[Any] = []
                 replaced = False
-                for expr_ in v:
+                for expr_ in cast("tuple[Any, ...]", v):
                     if isinstance(expr_, IRExpr) and expr_ in replacements:
                         _lst.append(replacements.get(expr_))
                         replaced = True
@@ -90,10 +88,10 @@ class IRStmt(VEXObject):
                 if replaced:
                     setattr(self, k, tuple(_lst))
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.pp_str(None, None, None)
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None) -> str:
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         raise NotImplementedError()
 
 
@@ -106,11 +104,11 @@ class NoOp(IRStmt):
 
     tag = "Ist_NoOp"
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "IR-NoOp"
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> NoOp:
         return NoOp()
 
 
@@ -130,11 +128,11 @@ class IMark(IRStmt):
         self.len = length
         self.delta = delta
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "------ IMark(0x%x, %d, %d) ------" % (self.addr, self.len, self.delta)
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> IMark:
         return IMark(c_stmt.Ist.IMark.addr, c_stmt.Ist.IMark.len, c_stmt.Ist.IMark.delta)
 
 
@@ -147,16 +145,16 @@ class AbiHint(IRStmt):
 
     tag = "Ist_AbiHint"
 
-    def __init__(self, base, length, nia):
+    def __init__(self, base: IRExpr, length: int, nia: IRExpr):
         self.base = base
         self.len = length
         self.nia = nia
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "====== AbiHint(0x%s, %d, %s) ======" % (self.base, self.len, self.nia)
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> AbiHint:
         return AbiHint(
             IRExpr._from_c(c_stmt.Ist.AbiHint.base), c_stmt.Ist.AbiHint.len, IRExpr._from_c(c_stmt.Ist.AbiHint.nia)
         )
@@ -176,7 +174,7 @@ class Put(IRStmt):
         self.offset = offset
 
     ## TODO: Check if result_size and arch are available before looking of arch register name
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         if arch is not None and tyenv is not None:
             reg_name = arch.translate_register_name(self.offset, self.data.result_size(tyenv) // 8)
 
@@ -186,11 +184,11 @@ class Put(IRStmt):
             return f"PUT(offset={self.offset}) = {self.data}"
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> Put:
         return Put(IRExpr._from_c(c_stmt.Ist.Put.data), c_stmt.Ist.Put.offset)
 
-    def typecheck(self, tyenv):
-        return self.data.typecheck(tyenv)
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
+        return self.data.typecheck(tyenv) is not None
 
 
 class PutI(IRStmt):
@@ -202,17 +200,17 @@ class PutI(IRStmt):
 
     tag = "Ist_PutI"
 
-    def __init__(self, descr, ix, data, bias):
+    def __init__(self, descr: IRRegArray, ix: IRExpr, data: IRExpr, bias: int):
         self.descr = descr
         self.ix = ix
         self.data = data
         self.bias = bias
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "PutI(%s)[%s,%d] = %s" % (self.descr, self.ix, self.bias, self.data)
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> PutI:
         return PutI(
             IRRegArray._from_c(c_stmt.Ist.PutI.details.descr),
             IRExpr._from_c(c_stmt.Ist.PutI.details.ix),
@@ -220,7 +218,7 @@ class PutI(IRStmt):
             c_stmt.Ist.PutI.details.bias,
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         dataty = self.data.typecheck(tyenv)
         if dataty is None:
             return False
@@ -240,11 +238,11 @@ class WrTmp(IRStmt):
 
     tag = "Ist_WrTmp"
 
-    def __init__(self, tmp, data: IRExpr):
+    def __init__(self, tmp: int, data: IRExpr):
         self.tmp = tmp
         self.data = data
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         # Support for named register in string representation of expr.Get
 
         if arch is not None and tyenv is not None and isinstance(self.data, Get):
@@ -256,10 +254,10 @@ class WrTmp(IRStmt):
             return "t%d = %s" % (self.tmp, self.data)
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> WrTmp:
         return WrTmp(c_stmt.Ist.WrTmp.tmp, IRExpr._from_c(c_stmt.Ist.WrTmp.data))
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         dataty = self.data.typecheck(tyenv)
         if dataty is None:
             return False
@@ -284,21 +282,21 @@ class Store(IRStmt):
         self.end = end
 
     @property
-    def endness(self):
+    def endness(self) -> str:
         return self.end
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return f"ST{self.endness[-2:].lower()}({self.addr}) = {self.data}"
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> Store:
         return Store(
             IRExpr._from_c(c_stmt.Ist.Store.addr),
             IRExpr._from_c(c_stmt.Ist.Store.data),
             get_enum_from_int(c_stmt.Ist.Store.end, "IREndness"),
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         dataty = self.data.typecheck(tyenv)
         if dataty is None:
             return False
@@ -323,7 +321,17 @@ class CAS(IRStmt):
 
     tag = "Ist_CAS"
 
-    def __init__(self, addr, dataLo, dataHi, expdLo, expdHi, oldLo, oldHi, end):
+    def __init__(
+        self,
+        addr: IRExpr,
+        dataLo: IRExpr,
+        dataHi: IRExpr | None,
+        expdLo: IRExpr,
+        expdHi: IRExpr | None,
+        oldLo: int,
+        oldHi: int,
+        end: str,
+    ):
         self.addr = addr
         self.dataLo = dataLo
         self.dataHi = dataHi
@@ -334,16 +342,16 @@ class CAS(IRStmt):
         self.end = end
 
     @property
-    def endness(self):
+    def endness(self) -> str:
         return self.end
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "t({},{}) = CAS{}({} :: ({},{})->({},{}))".format(
             self.oldLo, self.oldHi, self.end[-2:].lower(), self.addr, self.expdLo, self.expdHi, self.dataLo, self.dataHi
         )
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> CAS:
         # VEX leaves the high halves NULL for a single-element CAS
         data_hi = c_stmt.Ist.CAS.details.dataHi
         expd_hi = c_stmt.Ist.CAS.details.expdHi
@@ -358,7 +366,7 @@ class CAS(IRStmt):
             get_enum_from_int(c_stmt.Ist.CAS.details.end, "IREndness"),
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         addrty = self.addr.typecheck(tyenv)
         if addrty is None:
             return False
@@ -383,6 +391,9 @@ class CAS(IRStmt):
                 return False
         else:
             # double-element case
+            if self.expdHi is None or self.dataHi is None:
+                log.debug("expdHi and dataHi must not be None")
+                return False
             expdLoTy = self.expdLo.typecheck(tyenv)
             dataLoTy = self.dataLo.typecheck(tyenv)
             expdHiTy = self.expdHi.typecheck(tyenv)
@@ -412,24 +423,24 @@ class LLSC(IRStmt):
 
     tag = "Ist_LLSC"
 
-    def __init__(self, addr: IRExpr, storedata: IRExpr, result: int, end: str):
+    def __init__(self, addr: IRExpr, storedata: IRExpr | None, result: int, end: str):
         self.addr = addr
         self.storedata = storedata
         self.result = result
         self.end = end
 
     @property
-    def endness(self):
+    def endness(self) -> str:
         return self.end
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         if self.storedata is None:
             return "t%d = LD%s-Linked(%s)" % (self.result, self.end[-2:].lower(), self.addr)
         else:
             return "t%d = ( ST%s-Cond(%s) = %s )" % (self.result, self.end[-2:].lower(), self.addr, self.storedata)
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> LLSC:
         # VEX leaves storedata NULL for a load-linked
         storedata = c_stmt.Ist.LLSC.storedata
         return LLSC(
@@ -439,7 +450,7 @@ class LLSC(IRStmt):
             get_enum_from_int(c_stmt.Ist.LLSC.end, "IREndness"),
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         addrty = self.addr.typecheck(tyenv)
         if addrty is None:
             return False
@@ -468,14 +479,14 @@ class MBE(IRStmt):
 
     tag = "Ist_MBE"
 
-    def __init__(self, event):
+    def __init__(self, event: str):
         self.event = event
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "MBusEvent-" + self.event
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> MBE:
         return MBE(get_enum_from_int(c_stmt.Ist.MBE.event, "IRMBusEvent"))
 
 
@@ -484,7 +495,17 @@ class Dirty(IRStmt):
 
     tag = "Ist_Dirty"
 
-    def __init__(self, cee, guard, args, tmp, mFx, mAddr, mSize, nFxState):
+    def __init__(
+        self,
+        cee: IRCallee,
+        guard: IRExpr,
+        args: Iterable[IRExpr],
+        tmp: int,
+        mFx: str | None,
+        mAddr: IRExpr | None,
+        mSize: int | None,
+        nFxState: int | None,
+    ):
         self.cee = cee
         self.guard = guard
         self.args = tuple(args)
@@ -494,21 +515,21 @@ class Dirty(IRStmt):
         self.mSize = mSize
         self.nFxState = nFxState
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "t{} = DIRTY {} {} ::: {}({})".format(
             self.tmp, self.guard, "TODO(effects)", self.cee, ",".join(str(a) for a in self.args)
         )
 
     @property
-    def child_expressions(self):
-        expressions = sum((a.child_expressions for a in self.args), [])
+    def child_expressions(self) -> list[IRExpr]:
+        expressions = sum((a.child_expressions for a in self.args), list[IRExpr]())
         expressions.extend(self.args)
         expressions.append(self.guard)
         expressions.extend(self.guard.child_expressions)
         return expressions
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> Dirty:
         args = [IRExpr._from_c(a) for a in c_stmt.Ist.Dirty.details.args]
         # VEX leaves mAddr NULL when the helper does not touch memory
         m_addr = c_stmt.Ist.Dirty.details.mAddr
@@ -541,10 +562,10 @@ class Exit(IRStmt):
         self.jk = jk
 
     @property
-    def jumpkind(self):
+    def jumpkind(self) -> str:
         return self.jk
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         if arch is not None and tyenv is not None:
             reg_name = arch.translate_register_name(self.offsIP, arch.bits // 8)
 
@@ -554,11 +575,11 @@ class Exit(IRStmt):
             return f"if ({self.guard}) {{ PUT({reg_name}) = {self.dst.value:#x}; {self.jumpkind} }}"
 
     @property
-    def child_expressions(self):
+    def child_expressions(self) -> list[IRExpr]:
         return [self.guard] + self.guard.child_expressions + [Const(self.dst)]
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> Exit:
         return Exit(
             IRExpr._from_c(c_stmt.Ist.Exit.guard),
             IRConst._from_c(c_stmt.Ist.Exit.dst),
@@ -566,7 +587,7 @@ class Exit(IRStmt):
             c_stmt.Ist.Exit.offsIP,
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         if not self.jk.startswith("Ijk_"):
             log.debug("Jumpkind is not a jumpkind enum")
             return False
@@ -601,10 +622,10 @@ class LoadG(IRStmt):
         self.cvt_types = (get_enum_from_int(type_in, "IRType"), get_enum_from_int(type_out, "IRType"))
 
     @property
-    def endness(self):
+    def endness(self) -> str:
         return self.end
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return "t%d = if (%s) %s(LD%s(%s)) else %s" % (
             self.dst,
             self.guard,
@@ -615,7 +636,7 @@ class LoadG(IRStmt):
         )
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> LoadG:
         return LoadG(
             get_enum_from_int(c_stmt.Ist.LoadG.details.end, "IREndness"),
             get_enum_from_int(c_stmt.Ist.LoadG.details.cvt, "IRLoadGOp"),
@@ -625,7 +646,7 @@ class LoadG(IRStmt):
             IRExpr._from_c(c_stmt.Ist.LoadG.details.guard),
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         addrty = self.addr.typecheck(tyenv)
         if addrty is None:
             return False
@@ -673,21 +694,21 @@ class StoreG(IRStmt):
 
     tag = "Ist_StoreG"
 
-    def __init__(self, end, addr, data, guard):
+    def __init__(self, end: str, addr: IRExpr, data: IRExpr, guard: IRExpr):
         self.addr = addr
         self.data = data
         self.guard = guard
         self.end = end
 
     @property
-    def endness(self):
+    def endness(self) -> str:
         return self.end
 
-    def pp_str(self, reg_name=None, arch=None, tyenv=None):
+    def pp_str(self, reg_name: str | None = None, arch: Arch | None = None, tyenv: IRTypeEnv | None = None) -> str:
         return f"if ({self.guard}) ST{self.end[-2:].lower()}({self.addr}) = {self.data}"
 
     @staticmethod
-    def _from_c(c_stmt):
+    def _from_c(c_stmt: pvc.IRStmt) -> StoreG:
         return StoreG(
             get_enum_from_int(c_stmt.Ist.StoreG.details.end, "IREndness"),
             IRExpr._from_c(c_stmt.Ist.StoreG.details.addr),
@@ -695,7 +716,7 @@ class StoreG(IRStmt):
             IRExpr._from_c(c_stmt.Ist.StoreG.details.guard),
         )
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> bool:
         addrty = self.addr.typecheck(tyenv)
         if addrty is None:
             return False
@@ -721,8 +742,8 @@ _globals = globals().copy()
 #
 # Mapping from tag strings/enums to IRStmt classes
 #
-tag_to_stmt_mapping = {}
-enum_to_stmt_mapping = {}
+tag_to_stmt_mapping: dict[str, type[IRStmt]] = {}
+enum_to_stmt_mapping: dict[int, type[IRStmt]] = {}
 tag_count = 0
 cls = None
 for cls in _globals.values():
@@ -734,14 +755,14 @@ for cls in _globals.values():
 del cls
 
 
-def tag_to_stmt_class(tag):
+def tag_to_stmt_class(tag: str) -> type[IRStmt]:
     try:
         return tag_to_stmt_mapping[tag]
     except KeyError:
         raise KeyError("No statement class for tag %s." % tag)
 
 
-def enum_to_stmt_class(tag_enum):
+def enum_to_stmt_class(tag_enum: int) -> type[IRStmt]:
     try:
         return enum_to_stmt_mapping[tag_enum]
     except KeyError:
