@@ -1,7 +1,7 @@
 from collections.abc import Buffer
 
 from pyvex.block import IRSB
-from pyvex.types import Arch
+from pyvex.types import Arch, VexArchInfo
 
 # pylint:disable=attribute-defined-outside-init
 
@@ -49,9 +49,29 @@ class Lifter:
     REQUIRE_DATA_C = False
     REQUIRE_DATA_PY = False
 
+    data: Buffer
+    bytes_offset: int | None
+    opt_level: int
+    traceflags: int | None
+    allow_arch_optimizations: bool | None
+    strict_block_end: bool | None
+    collect_data_refs: bool
+    max_inst: int | None
+    max_bytes: int | None
+    skip_stmts: bool
+    irsb: IRSB
+    arch: Arch
+    addr: int
+    cross_insn_opt: bool
+    load_from_ro_regions: bool
+    const_prop: bool
+    disasm: bool
+    dump_irsb: bool
+    vex_archinfo: VexArchInfo | None
+
     def __init__(self, arch: Arch, addr: int):
-        self.arch: Arch = arch
-        self.addr: int = addr
+        self.arch = arch
+        self.addr = addr
 
     def lift(
         self,
@@ -59,7 +79,7 @@ class Lifter:
         bytes_offset: int | None = None,
         max_bytes: int | None = None,
         max_inst: int | None = None,
-        opt_level: int | float = 1,
+        opt_level: int = 1,
         traceflags: int | None = None,
         allow_arch_optimizations: bool | None = None,
         strict_block_end: bool | None = None,
@@ -70,8 +90,8 @@ class Lifter:
         const_prop: bool = False,
         disasm: bool = False,
         dump_irsb: bool = False,
-        vex_archinfo: dict | None = None,
-    ):
+        vex_archinfo: VexArchInfo | None = None,
+    ) -> IRSB:
         """
         Wrapper around the `_lift` method on Lifters. Should not be overridden in child classes.
 
@@ -93,7 +113,7 @@ class Lifter:
         :param cross_insn_opt:      If cross-instruction-boundary optimizations are allowed or not.
         :param disasm:              Should the GymratLifter generate disassembly during lifting.
         :param dump_irsb:           Should the GymratLifter log the lifted IRSB.
-        :param vex_archinfo:        A dict to use in place of ``arch.vex_archinfo`` for this lift.
+        :param vex_archinfo:        The VexArchInfo to use in place of ``arch.vex_archinfo`` for this lift.
                                     Most likely will be ignored in any lifter other than LibVEX.
         """
         irsb: IRSB = IRSB.empty_block(self.arch, self.addr)
@@ -117,7 +137,7 @@ class Lifter:
         self._lift()
         return self.irsb
 
-    def _lift(self):
+    def _lift(self) -> None:
         """
         Lifts the data using the information passed into _lift. Should be overridden in child classes.
 

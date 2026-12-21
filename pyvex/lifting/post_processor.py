@@ -2,12 +2,14 @@
 # The post-processor base class
 #
 
+from pyvex.block import IRSB
+
 
 class Postprocessor:
-    def __init__(self, irsb):
+    def __init__(self, irsb: IRSB):
         self.irsb = irsb
 
-    def postprocess(self):
+    def postprocess(self) -> None:
         """
         Modify the irsb
 
