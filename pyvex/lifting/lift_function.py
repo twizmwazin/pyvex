@@ -8,6 +8,7 @@ from pyvex.block import IRSB
 from pyvex.const import vex_int_class
 from pyvex.errors import LiftingException, NeedStatementsNotification, PyVEXError, SkipStatementsError
 from pyvex.expr import Const
+from pyvex.types import Arch, VexArchInfo
 
 from .lifter import Lifter
 from .post_processor import Postprocessor
@@ -20,22 +21,22 @@ postprocessors: DefaultDict[str, list[type[Postprocessor]]] = defaultdict(list)
 
 def lift(
     data: Buffer,
-    addr,
-    arch,
-    max_bytes=None,
-    max_inst=None,
-    bytes_offset=0,
-    opt_level=1,
-    traceflags=0,
-    strict_block_end=True,
-    inner=False,
-    skip_stmts=False,
-    collect_data_refs=False,
-    cross_insn_opt=True,
-    load_from_ro_regions=False,
-    const_prop=False,
-    vex_archinfo=None,
-):
+    addr: int,
+    arch: Arch,
+    max_bytes: int | None = None,
+    max_inst: int | None = None,
+    bytes_offset: int = 0,
+    opt_level: int = 1,
+    traceflags: int = 0,
+    strict_block_end: bool = True,
+    inner: bool = False,
+    skip_stmts: bool = False,
+    collect_data_refs: bool = False,
+    cross_insn_opt: bool = True,
+    load_from_ro_regions: bool = False,
+    const_prop: bool = False,
+    vex_archinfo: VexArchInfo | None = None,
+) -> IRSB:
     """
     Recursively lifts blocks using the registered lifters and postprocessors. Tries each lifter in the order in
     which they are registered on the data to lift.
@@ -55,7 +56,7 @@ def lift(
                             optimizations, 1 performs constant propogation, and 2 performs loop unrolling,
                             which honestly doesn't make much sense in the context of pyvex. The default is 1.
     :param traceflags:      The libVEX traceflags, controlling VEX debug prints.
-    :param vex_archinfo:    A dict to use in place of ``arch.vex_archinfo`` for this lift. When None,
+    :param vex_archinfo:    The VexArchInfo to use in place of ``arch.vex_archinfo`` for this lift. When None,
                             ``arch.vex_archinfo`` is used.
 
     .. note:: Explicitly specifying the number of instructions to lift (`max_inst`) may not always work
