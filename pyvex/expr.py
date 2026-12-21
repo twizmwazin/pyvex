@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import TYPE_CHECKING
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any, cast
 
 from .const import U8, U16, U32, U64, IRConst, get_type_size
 from .enums import IRCallee, IRRegArray, VEXObject, get_enum_from_int, get_int_from_enum
@@ -25,10 +26,10 @@ class IRExpr(VEXObject):
     tag: str | None = None
     tag_int = 0  # set automatically at bottom of file
 
-    def pp(self):
+    def pp(self) -> None:
         print(str(self))
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self._pp_str()
 
     def _pp_str(self) -> str:
@@ -39,35 +40,35 @@ class IRExpr(VEXObject):
         """
         A list of all of the expressions that this expression ends up evaluating.
         """
-        expressions = []
+        expressions: list[IRExpr] = []
         for k in self.__slots__:
-            v = getattr(self, k)
+            v: Any = getattr(self, k)
             if isinstance(v, IRExpr):
                 expressions.append(v)
                 expressions.extend(v.child_expressions)
         return expressions
 
     @property
-    def constants(self):
+    def constants(self) -> list[IRConst]:
         """
         A list of all of the constants that this expression ends up using.
         """
-        constants = []
+        constants: list[IRConst] = []
         for k in self.__slots__:
-            v = getattr(self, k)
+            v: Any = getattr(self, k)
             if isinstance(v, IRExpr):
                 constants.extend(v.constants)
             elif isinstance(v, IRConst):
                 constants.append(v)
         return constants
 
-    def result_size(self, tyenv: IRTypeEnv):
+    def result_size(self, tyenv: IRTypeEnv) -> int:
         return get_type_size(self.result_type(tyenv))
 
-    def result_type(self, tyenv: IRTypeEnv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         raise NotImplementedError()
 
-    def replace_expression(self, replacements):
+    def replace_expression(self, replacements: dict[IRExpr, IRExpr]) -> None:
         """
         Replace child expressions in-place.
 
@@ -76,19 +77,20 @@ class IRExpr(VEXObject):
         """
 
         for k in self.__slots__:
-            v = getattr(self, k)
+            v: Any = getattr(self, k)
             if isinstance(v, IRExpr) and v in replacements:
                 setattr(self, k, replacements.get(v))
             elif isinstance(v, list):
                 # Replace the instance in the list
-                for i, expr_ in enumerate(v):
+                lst = cast("list[Any]", v)
+                for i, expr_ in enumerate(lst):
                     if isinstance(expr_, IRExpr) and expr_ in replacements:
-                        v[i] = replacements.get(expr_)
+                        lst[i] = replacements.get(expr_)
             elif type(v) is tuple:
                 # Rebuild the tuple
-                _lst = []
+                _lst: list[Any] = []
                 replaced = False
-                for i, expr_ in enumerate(v):
+                for expr_ in cast("tuple[Any, ...]", v):
                     if isinstance(expr_, IRExpr) and expr_ in replacements:
                         _lst.append(replacements.get(expr_))
                         replaced = True
@@ -100,10 +102,7 @@ class IRExpr(VEXObject):
                 v.replace_expression(replacements)
 
     @staticmethod
-    def _from_c(c_expr) -> IRExpr | None:
-        if c_expr is None:
-            return None
-
+    def _from_c(c_expr: pvc.IRExpr) -> IRExpr:
         try:
             return enum_to_expr_class(c_expr.tag)._from_c(c_expr)
         except KeyError:
@@ -111,7 +110,7 @@ class IRExpr(VEXObject):
 
     _translate = _from_c
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:
         return self.result_type(tyenv)
 
 
@@ -124,17 +123,17 @@ class Binder(IRExpr):
 
     tag = "Iex_Binder"
 
-    def __init__(self, binder):
+    def __init__(self, binder: int):
         self.binder = binder
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "Binder"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Binder:
         return Binder(c_expr.Iex.Binder.binder)
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return "Ity_INVALID"
 
 
@@ -143,14 +142,14 @@ class VECRET(IRExpr):
 
     __slots__ = []
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "VECRET"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> VECRET:
         return VECRET()
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return "Ity_INVALID"
 
 
@@ -159,14 +158,14 @@ class GSPTR(IRExpr):
 
     tag = "Iex_GSPTR"
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "GSPTR"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> GSPTR:
         return GSPTR()
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return "Ity_INVALID"
 
 
@@ -179,30 +178,30 @@ class GetI(IRExpr):
 
     tag = "Iex_GetI"
 
-    def __init__(self, descr, ix, bias):
+    def __init__(self, descr: IRRegArray, ix: IRExpr, bias: int):
         self.descr = descr
         self.ix = ix
         self.bias = bias
 
     @property
-    def description(self):
+    def description(self) -> IRRegArray:
         return self.descr
 
     @property
-    def index(self):
+    def index(self) -> IRExpr:
         return self.ix
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return f"GetI({self.descr})[{self.ix},{self.bias}]"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> GetI:
         descr = IRRegArray._from_c(c_expr.Iex.GetI.descr)
         ix = IRExpr._from_c(c_expr.Iex.GetI.ix)
         bias = c_expr.Iex.GetI.bias
         return GetI(descr, ix, bias)
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.descr.elemTy
 
 
@@ -215,36 +214,36 @@ class RdTmp(IRExpr):
 
     tag = "Iex_RdTmp"
 
-    def __init__(self, tmp):
+    def __init__(self, tmp: int):
         self._tmp = tmp
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "t%d" % self.tmp
 
     @property
-    def tmp(self):
+    def tmp(self) -> int:
         return self._tmp
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> RdTmp:
         tmp = c_expr.Iex.RdTmp.tmp
         return RdTmp.get_instance(tmp)
 
     @staticmethod
-    def get_instance(tmp):
+    def get_instance(tmp: int) -> RdTmp:
         if tmp < 1024:
             # for small tmp reads, they are cached and are only created once globally
             return _RDTMP_POOL[tmp]
         return RdTmp(tmp)
 
-    def replace_expression(self, replacements):
+    def replace_expression(self, replacements: dict[IRExpr, IRExpr]) -> None:
         # RdTmp is one of the terminal IRExprs, which cannot be replaced.
         pass
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return tyenv.lookup(self.tmp)
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return 133700 + self._tmp
 
 
@@ -268,29 +267,29 @@ class Get(IRExpr):
             self.ty_int = ty_int
 
     @property
-    def ty(self):
+    def ty(self) -> str:
         return get_enum_from_int(self.ty_int, "IRType")
 
     @property
-    def type(self):
+    def type(self) -> str:
         return get_enum_from_int(self.ty_int, "IRType")
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return f"GET:{self.ty[4:]}(offset={self.offset})"
 
-    def pp_str_with_name(self, reg_name: str):
+    def pp_str_with_name(self, reg_name: str) -> str:
         """pp_str_with_name is used to print the expression with the name of the
         register instead of the offset"""
         return f"GET:{self.ty[4:]}({reg_name})"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Get:
         return Get(c_expr.Iex.Get.offset, get_enum_from_int(c_expr.Iex.Get.ty, "IRType"))
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.ty
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         return (self.offset << 8) | self.ty_int
 
 
@@ -303,21 +302,21 @@ class Qop(IRExpr):
 
     tag = "Iex_Qop"
 
-    def __init__(self, op, args):
+    def __init__(self, op: str, args: list[IRExpr]):
         self.op = op
         self.args = args
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
 
     @property
-    def child_expressions(self):
-        expressions = sum((a.child_expressions for a in self.args), [])
+    def child_expressions(self) -> list[IRExpr]:
+        expressions: list[IRExpr] = sum((a.child_expressions for a in self.args), list[IRExpr]())
         expressions.extend(self.args)
         return expressions
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Qop:
         return Qop(
             get_enum_from_int(c_expr.Iex.Qop.details.op, "IROp"),
             [
@@ -331,10 +330,10 @@ class Qop(IRExpr):
             ],
         )
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return get_op_retty(self.op)
 
-    def typecheck(self, tyenv):  # TODO change all this to use PyvexTypeErrorException
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:  # TODO change all this to use PyvexTypeErrorException
         resty, (arg1ty, arg2ty, arg3ty, arg4ty) = op_arg_types(self.op)
         arg1ty_real = self.args[0].typecheck(tyenv)
         arg2ty_real = self.args[1].typecheck(tyenv)
@@ -368,21 +367,21 @@ class Triop(IRExpr):
 
     tag = "Iex_Triop"
 
-    def __init__(self, op, args):
+    def __init__(self, op: str, args: list[IRExpr]):
         self.op = op
         self.args = args
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
 
     @property
-    def child_expressions(self):
-        expressions = sum((a.child_expressions for a in self.args), [])
+    def child_expressions(self) -> list[IRExpr]:
+        expressions: list[IRExpr] = sum((a.child_expressions for a in self.args), list[IRExpr]())
         expressions.extend(self.args)
         return expressions
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Triop:
         return Triop(
             get_enum_from_int(c_expr.Iex.Triop.details.op, "IROp"),
             [
@@ -391,10 +390,10 @@ class Triop(IRExpr):
             ],
         )
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return get_op_retty(self.op)
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:
         resty, (arg1ty, arg2ty, arg3ty) = op_arg_types(self.op)
         arg1ty_real = self.args[0].typecheck(tyenv)
         arg2ty_real = self.args[1].typecheck(tyenv)
@@ -424,38 +423,39 @@ class Binop(IRExpr):
 
     tag = "Iex_Binop"
 
-    def __init__(self, op, args, op_int=None):
+    def __init__(self, op: str | None, args: list[IRExpr], op_int: int | None = None):
         self.op_int = op_int
         self.args = args
         self._op = op if op is not None else None
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
 
     @property
-    def op(self):
+    def op(self) -> str:
         if self._op is None:
+            assert self.op_int is not None
             self._op = get_enum_from_int(self.op_int, "IROp")
         return self._op
 
     @property
-    def child_expressions(self):
-        expressions = sum((a.child_expressions for a in self.args), [])
+    def child_expressions(self) -> list[IRExpr]:
+        expressions: list[IRExpr] = sum((a.child_expressions for a in self.args), list[IRExpr]())
         expressions.extend(self.args)
         return expressions
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Binop:
         return Binop(
             None,
             [IRExpr._from_c(arg) for arg in [c_expr.Iex.Binop.arg1, c_expr.Iex.Binop.arg2]],
             op_int=c_expr.Iex.Binop.op,
         )
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return get_op_retty(self.op)
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:
         arg1ty_real = self.args[0].typecheck(tyenv)
         arg2ty_real = self.args[1].typecheck(tyenv)
 
@@ -486,23 +486,23 @@ class Unop(IRExpr):
         self.op = op
         self.args = args
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "{}({})".format(self.op[4:], ",".join(str(a) for a in self.args))
 
     @property
-    def child_expressions(self):
-        expressions = sum((a.child_expressions for a in self.args), [])
+    def child_expressions(self) -> list[IRExpr]:
+        expressions: list[IRExpr] = sum((a.child_expressions for a in self.args), list[IRExpr]())
         expressions.extend(self.args)
         return expressions
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Unop:
         return Unop(get_enum_from_int(c_expr.Iex.Unop.op, "IROp"), [IRExpr._from_c(c_expr.Iex.Unop.arg)])
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return get_op_retty(self.op)
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:
         resty, (arg1ty,) = op_arg_types(self.op)
         arg1ty_real = self.args[0].typecheck(tyenv)
         if arg1ty_real is None:
@@ -524,34 +524,34 @@ class Load(IRExpr):
 
     tag = "Iex_Load"
 
-    def __init__(self, end, ty, addr):
+    def __init__(self, end: str, ty: str, addr: IRExpr):
         self.end = end
         self.ty = ty
         self.addr = addr
 
     @property
-    def endness(self):
+    def endness(self) -> str:
         return self.end
 
     @property
-    def type(self):
+    def type(self) -> str:
         return self.ty
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return f"LD{self.end[-2:].lower()}:{self.ty[4:]}({self.addr})"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Load:
         return Load(
             get_enum_from_int(c_expr.Iex.Load.end, "IREndness"),
             get_enum_from_int(c_expr.Iex.Load.ty, "IRType"),
             IRExpr._from_c(c_expr.Iex.Load.addr),
         )
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.ty
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:
         addrty = self.addr.typecheck(tyenv)
         if addrty is None:
             return None
@@ -573,7 +573,7 @@ class Const(IRExpr):
     def __init__(self, con: IRConst):
         self._con = con
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return str(self.con)
 
     @property
@@ -581,21 +581,21 @@ class Const(IRExpr):
         return self._con
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> Const:
         con = IRConst._from_c(c_expr.Iex.Const.con)
         return Const.get_instance(con)
 
     @staticmethod
-    def get_instance(con):
+    def get_instance(con: IRConst) -> Const:
         if con.value < 1024 and con.__class__ in _CONST_POOL:
             return _CONST_POOL[con.__class__][con.value]
         return Const(con)
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.con.type
 
 
-_CONST_POOL = {
+_CONST_POOL: dict[type[IRConst], list[Const]] = {
     U8: [Const(U8(i)) for i in range(0, 1024)],
     U16: [Const(U16(i)) for i in range(0, 1024)],
     U32: [Const(U32(i)) for i in range(0, 1024)],
@@ -612,26 +612,26 @@ class ITE(IRExpr):
 
     tag = "Iex_ITE"
 
-    def __init__(self, cond, iffalse, iftrue):
+    def __init__(self, cond: IRExpr, iffalse: IRExpr, iftrue: IRExpr):
         self.cond = cond
         self.iffalse = iffalse
         self.iftrue = iftrue
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return f"ITE({self.cond},{self.iftrue},{self.iffalse})"
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> ITE:
         return ITE(
             IRExpr._from_c(c_expr.Iex.ITE.cond),
             IRExpr._from_c(c_expr.Iex.ITE.iffalse),
             IRExpr._from_c(c_expr.Iex.ITE.iftrue),
         )
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.iftrue.result_type(tyenv)
 
-    def typecheck(self, tyenv):
+    def typecheck(self, tyenv: IRTypeEnv) -> str | None:
         condty = self.cond.typecheck(tyenv)
         falsety = self.iffalse.typecheck(tyenv)
         truety = self.iftrue.typecheck(tyenv)
@@ -659,52 +659,55 @@ class CCall(IRExpr):
 
     tag = "Iex_CCall"
 
-    def __init__(self, retty, cee, args):
+    def __init__(self, retty: str, cee: IRCallee, args: Iterable[IRExpr]):
         self.retty = retty
         self.cee = cee
         self.args = tuple(args)
 
     @property
-    def ret_type(self):
+    def ret_type(self) -> str:
         return self.retty
 
     @property
-    def callee(self):
+    def callee(self) -> IRCallee:
         return self.cee
 
-    def _pp_str(self):
+    def _pp_str(self) -> str:
         return "{}({}):{}".format(self.cee, ",".join(str(a) for a in self.args), self.retty)
 
     @property
-    def child_expressions(self):
-        expressions = sum((a.child_expressions for a in self.args), [])
+    def child_expressions(self) -> list[IRExpr]:
+        expressions: list[IRExpr] = sum((a.child_expressions for a in self.args), list[IRExpr]())
         expressions.extend(self.args)
         return expressions
 
     @staticmethod
-    def _from_c(c_expr):
+    def _from_c(c_expr: pvc.IRExpr) -> CCall:
         args = [IRExpr._from_c(arg) for arg in c_expr.Iex.CCall.args]
 
         return CCall(
             get_enum_from_int(c_expr.Iex.CCall.retty, "IRType"), IRCallee._from_c(c_expr.Iex.CCall.cee), tuple(args)
         )
 
-    def result_type(self, tyenv):
+    def result_type(self, tyenv: IRTypeEnv) -> str:
         return self.retty
 
 
-def get_op_retty(op):
+def get_op_retty(op: str) -> str:
     return op_arg_types(op)[0]
 
 
-op_signatures: dict[str, tuple[str, tuple[str, ...]]] = {}
+# The result type of an operation and the types of its arguments
+OpSignature = tuple[str, tuple[str, ...]]
+
+op_signatures: dict[str, OpSignature] = {}
 
 
-def _request_op_type_from_cache(op):
+def _request_op_type_from_cache(op: str) -> OpSignature:
     return op_signatures[op]
 
 
-def _request_op_type_from_libvex(op):
+def _request_op_type_from_libvex(op: str) -> OpSignature:
     # the types of the arguments that the op does not take are left as Ity_INVALID
     res_ty, *arg_ty_vals = pvc.typeOfPrimop(get_int_from_enum(op))
 
@@ -727,7 +730,7 @@ class PyvexTypeErrorException(Exception):
     pass
 
 
-def int_type_for_size(size):
+def int_type_for_size(size: int) -> str:
     return "Ity_I%d" % size
 
 
@@ -742,7 +745,7 @@ half_signature_re = re.compile(r"Iop_DivMod[SU](?P<fullsize>\d+)to(?P<halfsize>\
 cast_signature_re = re.compile(r"Iop_(?P<srcsize>\d+)(U|S|HI|HL)?to(?P<dstsize>\d+)")
 
 
-def unop_signature(op):
+def unop_signature(op: str) -> OpSignature:
     m = unop_signature_re.match(op)
     if m is None:
         raise PyvexOpMatchException()
@@ -751,7 +754,7 @@ def unop_signature(op):
     return size_type, (size_type,)
 
 
-def binop_signature(op):
+def binop_signature(op: str) -> OpSignature:
     m = binop_signature_re.match(op)
     if m is None:
         raise PyvexOpMatchException()
@@ -760,7 +763,7 @@ def binop_signature(op):
     return (size_type, (size_type, size_type))
 
 
-def shift_signature(op):
+def shift_signature(op: str) -> OpSignature:
     m = shift_signature_re.match(op)
     if m is None:
         raise PyvexOpMatchException()
@@ -771,7 +774,7 @@ def shift_signature(op):
     return (size_type, (size_type, int_type_for_size(8)))
 
 
-def cmp_signature(op):
+def cmp_signature(op: str) -> OpSignature:
     m = cmp_signature_re_1.match(op)
     m2 = cmp_signature_re_2.match(op)
     if (m is None) == (m2 is None):
@@ -783,7 +786,7 @@ def cmp_signature(op):
     return (int_type_for_size(1), (size_type, size_type))
 
 
-def mull_signature(op):
+def mull_signature(op: str) -> OpSignature:
     m = mull_signature_re.match(op)
     if m is None:
         raise PyvexOpMatchException()
@@ -793,7 +796,7 @@ def mull_signature(op):
     return (doubled_size_type, (size_type, size_type))
 
 
-def half_signature(op):
+def half_signature(op: str) -> OpSignature:
     m = half_signature_re.match(op)
     if m is None:
         raise PyvexOpMatchException()
@@ -806,7 +809,7 @@ def half_signature(op):
     return (fullsize_type, (fullsize_type, halfsize_type))
 
 
-def cast_signature(op):
+def cast_signature(op: str) -> OpSignature:
     m = cast_signature_re.match(op)
     if m is None:
         raise PyvexOpMatchException()
@@ -826,7 +829,7 @@ polymorphic_op_processors = [
 ]
 
 
-def _request_polymorphic_op_type(op):
+def _request_polymorphic_op_type(op: str) -> OpSignature:
     for polymorphic_signature in polymorphic_op_processors:
         try:
             op_ty_sig = polymorphic_signature(op)
@@ -841,7 +844,7 @@ def _request_polymorphic_op_type(op):
 _request_funcs = [_request_op_type_from_cache, _request_op_type_from_libvex, _request_polymorphic_op_type]
 
 
-def op_arg_types(op):
+def op_arg_types(op: str) -> OpSignature:
     for _request_func in _request_funcs:
         try:
             return _request_func(op)
@@ -854,12 +857,13 @@ _globals = globals().copy()
 #
 # Mapping from tag strings/enums to IRExpr classes
 #
-tag_to_expr_mapping = {}
-enum_to_expr_mapping = {}
+tag_to_expr_mapping: dict[str, type[IRExpr]] = {}
+enum_to_expr_mapping: dict[int, type[IRExpr]] = {}
 tag_count = 0
 cls = None
 for cls in _globals.values():
     if type(cls) is type and issubclass(cls, IRExpr) and cls is not IRExpr:
+        assert cls.tag is not None
         tag_to_expr_mapping[cls.tag] = cls
         enum_to_expr_mapping[get_int_from_enum(cls.tag)] = cls
         cls.tag_int = tag_count
@@ -867,7 +871,7 @@ for cls in _globals.values():
 del cls
 
 
-def tag_to_expr_class(tag):
+def tag_to_expr_class(tag: str) -> type[IRExpr]:
     """
     Convert a tag string to the corresponding IRExpr class type.
 
@@ -882,7 +886,7 @@ def tag_to_expr_class(tag):
         raise KeyError("Cannot find expression class for type %s." % tag)
 
 
-def enum_to_expr_class(tag_enum):
+def enum_to_expr_class(tag_enum: int) -> type[IRExpr]:
     """
     Convert a tag enum to the corresponding IRExpr class.
 
