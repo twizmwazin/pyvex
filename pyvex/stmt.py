@@ -344,12 +344,15 @@ class CAS(IRStmt):
 
     @staticmethod
     def _from_c(c_stmt):
+        # VEX leaves the high halves NULL for a single-element CAS
+        data_hi = c_stmt.Ist.CAS.details.dataHi
+        expd_hi = c_stmt.Ist.CAS.details.expdHi
         return CAS(
             IRExpr._from_c(c_stmt.Ist.CAS.details.addr),
             IRExpr._from_c(c_stmt.Ist.CAS.details.dataLo),
-            IRExpr._from_c(c_stmt.Ist.CAS.details.dataHi),
+            IRExpr._from_c(data_hi) if data_hi is not None else None,
             IRExpr._from_c(c_stmt.Ist.CAS.details.expdLo),
-            IRExpr._from_c(c_stmt.Ist.CAS.details.expdHi),
+            IRExpr._from_c(expd_hi) if expd_hi is not None else None,
             c_stmt.Ist.CAS.details.oldLo,
             c_stmt.Ist.CAS.details.oldHi,
             get_enum_from_int(c_stmt.Ist.CAS.details.end, "IREndness"),
@@ -427,9 +430,11 @@ class LLSC(IRStmt):
 
     @staticmethod
     def _from_c(c_stmt):
+        # VEX leaves storedata NULL for a load-linked
+        storedata = c_stmt.Ist.LLSC.storedata
         return LLSC(
             IRExpr._from_c(c_stmt.Ist.LLSC.addr),
-            IRExpr._from_c(c_stmt.Ist.LLSC.storedata),
+            IRExpr._from_c(storedata) if storedata is not None else None,
             c_stmt.Ist.LLSC.result,
             get_enum_from_int(c_stmt.Ist.LLSC.end, "IREndness"),
         )
@@ -505,6 +510,8 @@ class Dirty(IRStmt):
     @staticmethod
     def _from_c(c_stmt):
         args = [IRExpr._from_c(a) for a in c_stmt.Ist.Dirty.details.args]
+        # VEX leaves mAddr NULL when the helper does not touch memory
+        m_addr = c_stmt.Ist.Dirty.details.mAddr
 
         return Dirty(
             IRCallee._from_c(c_stmt.Ist.Dirty.details.cee),
@@ -512,7 +519,7 @@ class Dirty(IRStmt):
             tuple(args),
             c_stmt.Ist.Dirty.details.tmp,
             get_enum_from_int(c_stmt.Ist.Dirty.details.mFx, "IREffect"),
-            IRExpr._from_c(c_stmt.Ist.Dirty.details.mAddr),
+            IRExpr._from_c(m_addr) if m_addr is not None else None,
             c_stmt.Ist.Dirty.details.mSize,
             c_stmt.Ist.Dirty.details.nFxState,
         )
