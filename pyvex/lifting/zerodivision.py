@@ -40,19 +40,23 @@ class ZeroDivisionPostProcessor(Postprocessor):
               NEXT: PUT(rip) = 0x0000000000008003; Ijk_Boring
     """
 
-    def postprocess(self):
-        if self.irsb.statements is None:
+    def postprocess(self) -> None:
+        if not self.irsb.has_statements:
             # This is an optimized IRSB. We cannot really post-process it.
             return
 
-        insertions = []
+        insertions: list[tuple[int, stmt.IRStmt]] = []
         last_ip = 0
         for i, s in enumerate(self.irsb.statements):
-            if s.tag == "Ist_IMark":
+            if isinstance(s, stmt.IMark):
                 last_ip = s.addr
-            if s.tag == "Ist_WrTmp" and s.data.tag == "Iex_Binop" and ("Div" in s.data.op or "Mod" in s.data.op):
+            if (
+                isinstance(s, stmt.WrTmp)
+                and isinstance(s.data, expr.Binop)
+                and ("Div" in s.data.op or "Mod" in s.data.op)
+            ):
                 arg_size = s.data.args[1].result_size(self.irsb.tyenv)
-                cmp_args = [copy.copy(s.data.args[1]), expr.Const(const.vex_int_class(arg_size)(0))]
+                cmp_args: list[expr.IRExpr] = [copy.copy(s.data.args[1]), expr.Const(const.vex_int_class(arg_size)(0))]
                 cmp_tmp = self.irsb.tyenv.add("Ity_I1")
                 insertions.append((i, stmt.WrTmp(cmp_tmp, expr.Binop("Iop_CmpEQ%d" % arg_size, cmp_args))))
                 insertions.append(
