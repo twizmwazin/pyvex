@@ -16,7 +16,7 @@ class Instruction_SYSL(Aarch64Instruction):
     name = "SYSL"
     bin_format = "1101010100101qqqnnnnmmmmppprrrrr"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug("Ignoring SYSL instruction at %#x.", self.addr)
 
 
@@ -24,7 +24,7 @@ class Instruction_MSR(Aarch64Instruction):
     name = "MSR"
     bin_format = "11010101000ioqqqnnnnmmmmppprrrrr"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug("Ignoring MSR instruction at %#x.", self.addr)
 
 
@@ -32,7 +32,7 @@ class Instruction_MRS(Aarch64Instruction):
     name = "MRS"
     bin_format = "110101010011opppnnnnmmmmppprrrrr"
 
-    def compute_result(self):  # pylint: disable=arguments-differ
+    def compute_result(self) -> None:  # pylint: disable=arguments-differ
         log.debug("Ignoring MRS instruction at %#x.", self.addr)
 
 
