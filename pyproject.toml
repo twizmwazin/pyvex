@@ -40,6 +40,7 @@ fuzzing = [
 
 [dependency-groups]
 dev = [
+    "pyright>=1.1.400",
     "pytest>=8.4.1",
 ]
 docs = [
@@ -87,3 +88,20 @@ select = [
   "I",
   "TID",
 ]
+
+[tool.pyright]
+# Strict checking is being introduced one module at a time: a module is added
+# here once it passes.
+include = [
+    "pyvex/_register_info.py",
+    "pyvex/errors.py",
+    "pyvex/native.py",
+    "pyvex/types.py",
+]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+# Names with a leading underscore are private to the package, not to the class
+# or module that defines them: _from_c, for one, is called across modules.
+reportPrivateUsage = false
+# pyvex._pyvex is a compiled extension; only its generated stub is available.
+reportMissingModuleSource = false
