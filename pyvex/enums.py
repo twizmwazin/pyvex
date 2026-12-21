@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from .native import pvc
 from .types import VexArchInfo
 from .utils import stable_hash
@@ -10,7 +12,7 @@ class VEXObject:
 
     __slots__: list[str] = []
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, type(self)):
             return False
         # compare values in slots
@@ -19,12 +21,12 @@ class VEXObject:
                 return False
         return True
 
-    def __hash__(self):
-        values = [getattr(self, slot) for slot in self.__slots__]
+    def __hash__(self) -> int:
+        values: list[Any] = [getattr(self, slot) for slot in self.__slots__]
         for i, lst_val in enumerate(values):
             if isinstance(lst_val, list):
-                values[i] = tuple(lst_val)
-        return stable_hash(tuple([type(self)] + values))
+                values[i] = tuple(cast("list[Any]", lst_val))
+        return stable_hash((type(self), *values))
 
 
 class IRCallee(VEXObject):
@@ -34,17 +36,17 @@ class IRCallee(VEXObject):
 
     __slots__ = ["regparms", "name", "mcx_mask"]
 
-    def __init__(self, regparms, name, mcx_mask):
+    def __init__(self, regparms: int, name: str, mcx_mask: int):
         VEXObject.__init__(self)
         self.regparms = regparms
         self.name = name
         self.mcx_mask = mcx_mask
 
-    def __str__(self):
+    def __str__(self) -> str:
         return str(self.name)
 
     @staticmethod
-    def _from_c(c_callee):
+    def _from_c(c_callee: pvc.IRCallee) -> "IRCallee":
         return IRCallee(
             c_callee.regparms,
             c_callee.name,
@@ -64,17 +66,17 @@ class IRRegArray(VEXObject):
 
     __slots__ = ["base", "elemTy", "nElems"]
 
-    def __init__(self, base, elemTy, nElems):
+    def __init__(self, base: int, elemTy: str, nElems: int):
         VEXObject.__init__(self)
         self.base = base
         self.elemTy = elemTy
         self.nElems = nElems
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "%s:%sx%d" % (self.base, self.elemTy[4:], self.nElems)
 
     @staticmethod
-    def _from_c(c_arr):
+    def _from_c(c_arr: pvc.IRRegArray) -> "IRRegArray":
         return IRRegArray(c_arr.base, get_enum_from_int(c_arr.elemTy, "IRType"), c_arr.nElems)
 
 
@@ -96,7 +98,7 @@ type_ints_to_enums: dict[str, dict[int, str]] = {}
 _SENTINEL_NAMES = frozenset(["Iop_FIRST_EVEX", "Iop_LAST_NOT_EVEX", "Iop_LAST"])
 
 
-def _build_type_tables():
+def _build_type_tables() -> None:
     for name, members in pvc.enums.items():
         if not name:
             continue  # enums without a type name
@@ -116,7 +118,7 @@ def _build_type_tables():
                 irop[value] = member
 
 
-def get_enum_from_int(i, enum_type=None):
+def get_enum_from_int(i: int, enum_type: str | None = None) -> str:
     """
     Translate a VEX enum value to its name.
 
@@ -131,14 +133,14 @@ def get_enum_from_int(i, enum_type=None):
     return ints_to_enums[i]
 
 
-def get_int_from_enum(e):
+def get_int_from_enum(e: str) -> int:
     return enums_to_ints[e]
 
 
 _add_enum_counter = 0
 
 
-def _add_enum(s, i=None):  # TODO get rid of this
+def _add_enum(s: str, i: int | None = None) -> None:  # TODO get rid of this
     global _add_enum_counter  # pylint: disable=global-statement
     if i is None:
         while _add_enum_counter in ints_to_enums:
@@ -180,7 +182,7 @@ for _name, _value in sorted(item for members in pvc.enums.values() for item in m
 _build_type_tables()
 
 
-def vex_endness_from_string(endness_str):
+def vex_endness_from_string(endness_str: str) -> int:
     return getattr(pvc, endness_str)
 
 
